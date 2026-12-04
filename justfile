@@ -37,3 +37,17 @@ compare-bti *args:
 
 lint:
     uv run --no-sync prek run --all-files
+
+# Documentation. The project is not built: griffe reads the sources, so no CUDA toolkit is needed. The inexact sync
+# keeps an existing build and the other extras.
+docs-deps:
+    uv sync --locked --inexact --no-install-project --group docs
+
+docs: docs-deps
+    uv run --no-sync zensical build --strict
+
+serve-docs: docs-deps
+    uv run --no-sync zensical serve
+
+clean-docs:
+    rm -rf site .cache

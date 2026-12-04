@@ -26,6 +26,10 @@ matrix = [
 
 [dependency-groups]
 dev = ["pytest>=8", "scipy", "rich>=14.0", "ruff>=0.14", "ty>=0.0.104", "prek", "scikit-build-core>=0.10", "nanobind>=3.0.1,<4", "cmake>=3.26", "ninja>=1.11"]
+docs = [
+    "mkdocstrings[python]>=1.0.4",
+    "zensical>=0.0.67",
+]
 
 [tool.scikit-build]
 minimum-version = "build-system.requires"

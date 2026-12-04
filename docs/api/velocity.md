@@ -1,0 +1,3 @@
+# `rcabeam.velocity`
+
+::: rcabeam.velocity
