@@ -8,7 +8,7 @@ from typing import Literal, TypedDict
 import numpy as np
 from numpy.typing import NDArray
 
-from rcabeam.sim import Interpolation, RCAGeometry, _f32, _fnumber_arg, _scan_coords, _starts, check_interpolation
+from rcabeam.sim import Interpolation, RCAGeometry, _check_interpolation, _f32, _fnumber_arg, _scan_coords, _starts
 
 Method = Literal["opw", "xdoppler", "rc_fmas", "dmas", "dmas_hybrid", "st_sw"]
 IQStorage = Literal["float32", "float16"]
@@ -66,7 +66,7 @@ def _run(
     """Validate ensemble inputs and execute the frame-batched CUDA binding."""
     if method not in _METHODS or (method in ("apertures", "apertures_fmas") and not return_signal):
         raise ValueError(f"Unknown method: {method}")
-    interpolation_code = check_interpolation(interpolation)
+    interpolation_code = _check_interpolation(interpolation)
     if iq_storage not in ("float32", "float16") or (iq_storage == "float16" and method != "opw"):
         raise ValueError("IQ storage must be float32, or float16 for OPW only")
     if rc.ndim != 4 or cr.shape != rc.shape or any(n == 0 for n in rc.shape) or rc.shape[0] < 2:

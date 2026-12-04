@@ -10,7 +10,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from rcabeam.ensemble import IQStorage, opw_voxel_order
-from rcabeam.sim import Interpolation, RCAGeometry, _fnumber_arg, _scan_coords, _starts, check_interpolation
+from rcabeam.sim import Interpolation, RCAGeometry, _check_interpolation, _fnumber_arg, _scan_coords, _starts
 
 # Voxels per tile of the geometry scratch buffer; must match `tile` in bindings/python.cpp (opw_from_packed).
 _GEOMETRY_TILE = 16384
@@ -74,7 +74,7 @@ class OpwWorkspace:
             raise ValueError("Expected nonempty (samples, channels, angles, frames), samples >=2")
         if iq_storage not in ("float32", "float16"):
             raise ValueError("IQ storage must be float32 or float16")
-        self._interpolation = check_interpolation(interpolation)
+        self._interpolation = _check_interpolation(interpolation)
         self._channel_shape = tuple(index(n) for n in channel_shape)
         ns, nc, na, nt = self._channel_shape
         if any(np.ndim(v) != 1 for v in (angles, geom.x_el, geom.y_el)):

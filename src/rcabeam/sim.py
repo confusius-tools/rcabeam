@@ -12,7 +12,7 @@ Interpolation = Literal["nearest", "linear", "cubic"]
 INTERPOLATION_MODES: dict[str, int] = {"nearest": 0, "linear": 1, "cubic": 2}
 
 
-def check_interpolation(interpolation: str) -> int:
+def _check_interpolation(interpolation: str) -> int:
     """Return the integer code of an interpolation mode.
 
     Parameters
@@ -292,7 +292,7 @@ def delay_rca_channels(
         Per-angle DAS IQ volumes with shape `(nx, nz, ny, n_angles)`.
     """
     x, z, y = grid
-    check_interpolation(interpolation)
+    _check_interpolation(interpolation)
     # The per-frame CUDA delay kernels only implement linear interpolation.
     kernel = _cuda_function("delay_rca_channels") if use_cuda and interpolation == "linear" else None
     if kernel is not None:
@@ -363,7 +363,7 @@ def delay_rca_channel_data(
         Dynamic-aperture active channel count with shape `(nx, nz, ny)`.
     """
     x, z, y = grid
-    check_interpolation(interpolation)
+    _check_interpolation(interpolation)
     # The per-frame CUDA delay kernels only implement linear interpolation.
     kernel = _cuda_function("delay_rca_channel_data") if use_cuda and interpolation == "linear" else None
     if kernel is not None:
@@ -438,7 +438,7 @@ def _delay_numpy(
     ``channel_transform``, if given, maps each angle's delayed channels before they are added to the
     channel sums (BTI uses the signed square root); the per-angle sums stay untransformed.
     """
-    check_interpolation(interpolation)
+    _check_interpolation(interpolation)
     if config not in ("RC", "CR"):
         raise ValueError("config must be 'RC' or 'CR'")
     x, z, y = map(np.asarray, grid)

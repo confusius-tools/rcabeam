@@ -185,7 +185,7 @@ def native_maps(raw, grid, geom, angles, method, interpolation="linear"):
     # The compiled extension may be missing, so it is imported only when needed.
     from rcabeam._cuda_impl import ensemble_from_channels
     from rcabeam.ensemble import _METHODS, opw_voxel_order
-    from rcabeam.sim import _scan_coords, check_interpolation
+    from rcabeam.sim import _check_interpolation, _scan_coords
 
     scan = _scan_coords(grid)
     shape = tuple(map(len, grid))
@@ -211,7 +211,7 @@ def native_maps(raw, grid, geom, angles, method, interpolation="linear"):
         _METHODS[method],
         2,
         False,
-        check_interpolation(interpolation),
+        _check_interpolation(interpolation),
     )
     if order is not None:
         volume = np.empty(shape, dtype=np.float32)

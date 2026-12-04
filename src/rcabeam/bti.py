@@ -34,7 +34,7 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 from rcabeam.fmas import signed_sqrt
-from rcabeam.sim import Interpolation, RCAGeometry, _delay_numpy, check_interpolation, delay_rca_channel_data
+from rcabeam.sim import Interpolation, RCAGeometry, _check_interpolation, _delay_numpy, delay_rca_channel_data
 
 BtiMethod = Literal["cross", "fmas"]
 METHODS: tuple[BtiMethod, ...] = ("cross", "fmas")
@@ -137,7 +137,7 @@ def compound_channels(
         Unknown method or interpolation, or dimensions that do not match the geometry.
     """
     _check_method(method)
-    check_interpolation(interpolation)
+    _check_interpolation(interpolation)
     iq = np.asarray(iq_ch)
     if iq.ndim not in (3, 4):
         raise ValueError("iq_ch must be (samples, channels, angles) or (samples, channels, angles, frames)")
