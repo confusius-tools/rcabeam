@@ -1,3 +1,7 @@
+---
+icon: lucide/layers
+---
+
 # Compounding
 
 Per-angle references of the beamformers, on IQ shaped `(..., angles, frames)`.

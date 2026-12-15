@@ -1,3 +1,7 @@
+---
+icon: lucide/ruler
+---
+
 # Conventions
 
 ## Apertures
@@ -59,10 +63,10 @@ e^{\,j 2\pi f_{\mathrm{demod}} \tau_{\theta n}(\mathbf{r})},
 
 where \(s_{\theta n}(\cdot, t)\) is the interpolated channel signal of frame \(t\) and \(a_n\) the receive apodization.
 With this convention a scatterer moving away from the probe makes the slow-time phase fall (see
-[Velocity](guide/velocity.md)).
+[Velocity](velocity.md)).
 
 Interleaved int16 data from the Verasonics BS sampling modes is converted to \(I - jQ\). See
-[`rcabeam.iq`](api/iq.md) for what this assumes.
+[`rcabeam.iq`](../api/iq.md) for what this assumes.
 
 ## Receive aperture
 
@@ -106,4 +110,4 @@ A^{\mathrm{CR}}_\theta(\mathbf{r}, t) = \sum_{m} d^{\mathrm{CR}}_{\theta m}(\mat
 \]
 
 [`delay_rca_channels`][rcabeam.sim.delay_rca_channels] returns these volumes for one frame. The
-[beamformers](guide/beamformers.md) combine them.
+[beamformers](beamformers.md) combine them.

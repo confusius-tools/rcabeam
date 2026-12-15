@@ -1,3 +1,7 @@
+---
+icon: lucide/cpu
+---
+
 # Performance
 
 The ensemble functions allocate GPU memory, copy the channels and free everything on each call. For repeated

@@ -1,3 +1,7 @@
+---
+icon: lucide/waypoints
+---
+
 # Backscatter Tensor Imaging
 
 Backscatter tensor imaging (BTI)[^papadacci] finds the orientation of fibrous tissue from the spatial coherence of its

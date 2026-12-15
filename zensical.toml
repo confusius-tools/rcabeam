@@ -1,32 +1,31 @@
 [project]
 site_name = "rcabeam"
-site_url = "https://samuel.diebolt.io/rcabeam/"
 site_description = "Experimental row-column-array ultrasound beamforming in CUDA, with Python bindings and NumPy references."
-site_author = "Samuel Le Meur-Diebolt"
+site_url = "https://samuel.diebolt.io/rcabeam/"
+site_author = "The rcabeam developers"
 copyright = "Copyright © 2026 The rcabeam developers"
 docs_dir = "docs"
 site_dir = "site"
 repo_url = "https://github.com/sdiebolt/rcabeam"
 repo_name = "sdiebolt/rcabeam"
 edit_uri = "edit/main/docs/"
+extra_css = ["stylesheets/extra.css"]
 extra_javascript = [
     "javascripts/mathjax.js",
     "https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js",
 ]
 nav = [
     { "Home" = "index.md" },
-    { "Getting Started" = [
-        { "Installation" = "installation.md" },
-        { "Quickstart" = "quickstart.md" },
-        { "Conventions" = "conventions.md" },
-    ]},
     { "User Guide" = [
-        { "Beamformers" = "guide/beamformers.md" },
-        { "Clutter Filtering" = "guide/clutter.md" },
-        { "Velocity" = "guide/velocity.md" },
-        { "Backscatter Tensor Imaging" = "guide/bti.md" },
-        { "Performance" = "guide/performance.md" },
-        { "Benchmarks and Validation" = "guide/validation.md" },
+        { "Installation" = "user-guide/installation.md" },
+        { "Quickstart" = "user-guide/quickstart.md" },
+        { "Conventions" = "user-guide/conventions.md" },
+        { "Beamformers" = "user-guide/beamformers.md" },
+        { "Clutter Filtering" = "user-guide/clutter.md" },
+        { "Velocity" = "user-guide/velocity.md" },
+        { "Backscatter Tensor Imaging" = "user-guide/bti.md" },
+        { "Performance" = "user-guide/performance.md" },
+        { "Benchmarks and Validation" = "user-guide/validation.md" },
     ]},
     { "API Reference" = [
         { "Overview" = "api/index.md" },
@@ -36,10 +35,11 @@ nav = [
         { "DMAS-CCF-ACF" = "api/dmas.md" },
         { "Clutter Filtering" = "api/clutter.md" },
         { "Velocity" = "api/velocity.md" },
-        { "BTI" = "api/bti.md" },
+        { "Backscatter Tensor Imaging" = "api/bti.md" },
         { "GPU Workspace" = "api/gpu.md" },
         { "int16 IQ" = "api/iq.md" },
     ]},
+    { "Community" = "contributing.md" },
     { "Citing" = "citing.md" },
 ]
 
@@ -49,9 +49,12 @@ language = "en"
 features = [
     "navigation.tabs",
     "navigation.sections",
+    "navigation.expand",
     "navigation.path",
     "navigation.indexes",
     "navigation.instant",
+    "navigation.instant.prefetch",
+    "navigation.instant.progress",
     "navigation.tracking",
     "toc.follow",
     "search.highlight",
@@ -59,20 +62,25 @@ features = [
     "content.code.annotate",
     "content.tooltips",
     "content.footnote.tooltips",
+    "content.action.copy",
 ]
 
 [project.theme.icon]
 repo = "fontawesome/brands/github"
 
 [[project.theme.palette]]
-scheme = "default"
-toggle.icon = "lucide/sun"
-toggle.name = "Switch to dark mode"
-
-[[project.theme.palette]]
 scheme = "slate"
+primary = "custom"
+accent = "custom"
 toggle.icon = "lucide/moon"
 toggle.name = "Switch to light mode"
+
+[[project.theme.palette]]
+scheme = "default"
+primary = "custom"
+accent = "custom"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
 
 [project.plugins.mkdocstrings.handlers.python]
 inventories = [
@@ -122,6 +130,10 @@ generic = true
 
 [project.markdown_extensions.pymdownx.details]
 
+[project.markdown_extensions.pymdownx.emoji]
+emoji_index = "zensical.extensions.emoji.twemoji"
+emoji_generator = "zensical.extensions.emoji.to_svg"
+
 [project.markdown_extensions.pymdownx.highlight]
 anchor_linenums = true
 line_spans = "__span"
@@ -133,3 +145,8 @@ pygments_lang_class = true
 
 [project.markdown_extensions.pymdownx.tabbed]
 alternate_style = true
+
+[[project.extra.social]]
+icon = "fontawesome/brands/github"
+link = "https://github.com/sdiebolt/rcabeam"
+name = "rcabeam on GitHub"

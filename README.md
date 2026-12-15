@@ -1,74 +1,73 @@
+[![Python versions](https://img.shields.io/badge/python-3.11%2B-0099e5?style=flat-square&logo=python&logoColor=white)](https://www.python.org)
+[![License](https://img.shields.io/github/license/sdiebolt/rcabeam?style=flat-square&color=3ad9a4)](https://github.com/sdiebolt/rcabeam/blob/main/LICENSE)
+[![Zenodo DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.24571234-8b7ff7?style=flat-square)](https://doi.org/10.5281/zenodo.24571234)
+
 # rcabeam
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24571234.svg)](https://doi.org/10.5281/zenodo.24571234)
+> [!WARNING]
+> **Experimental** — rcabeam has been validated on simulated acquisitions only. Its
+> performance and its sensitivity to weak flow on acquired data are open questions, and
+> APIs may change.
 
-Experimental row-column-array (RCA) ultrasound beamforming in CUDA, with Python bindings and NumPy references. Validated on synthetic acquisitions only; performance and weak-flow sensitivity on acquired data are open questions.
+rcabeam reconstructs 3-D ultrasound volumes from row-column arrays (RCA): CUDA kernels
+with Python bindings, and NumPy references for each of them.
 
-## Install
+- **Beamformers**: OPW, XDoppler, RC-FMAS, St-SW, DMAS-CCF-ACF and a faster approximate
+  DMAS-CCF-ACF, from the RC and CR channel data.
+- **Clutter filtering**: temporal SVD filters on the CPU and the GPU, for beamformed IQ
+  or channel data.
+- **Velocity**: axial velocity with the Kasai and XDoppler estimators.
+- **Backscatter tensor imaging**: fiber orientation with Cross-BTI and FMAS-BTI.
+- **Performance**: reusable GPU buffers, int16 and float16 input, and a C API.
 
-Requires Python 3.11+, a CUDA toolkit and [uv](https://docs.astral.sh/uv/).
+## Installation
+
+rcabeam is not on PyPI. It needs Python 3.11 or later, [uv](https://docs.astral.sh/uv/),
+and the CUDA toolkit, since the extension is built at install time:
 
 ```bash
-uv sync --locked --extra gpu --group dev
-uv run --no-sync pytest -q
+git clone https://github.com/sdiebolt/rcabeam
+cd rcabeam
+uv sync --locked --extra gpu --group dev  # dev provides the build tools for the extension.
 ```
 
-Add `--extra viewer` for the napari viewer. Without CUDA, use `uv sync --locked --no-install-project --group dev` and `PYTHONPATH=src uv run --no-sync python -m pytest -q`.
+Add `--extra viewer` for the napari viewer. The NumPy references also run without CUDA;
+see the [installation guide](https://samuel.diebolt.io/rcabeam/user-guide/installation/).
 
-## Beamformers
-
-Select one with `method=`; each takes RC and CR channel data.
-
-| `method` | Description |
-|---|---|
-| `"opw"` | Orthogonal plane-wave compounding of both apertures (default). |
-| `"xdoppler"` | RC and CR compounded separately; power is `abs(mean(rc * conj(cr)))` over frames. |
-| `"rc_fmas"` | Signed square root of each angle's channel sum before compounding, then RC × CR. |
-| `"st_sw"` | XDoppler weighted by spatiotemporal similarity between 2–4 interleaved angle subsets. |
-| `"dmas"` | DMAS-CCF-ACF; returns the mean of its real weighted response, not power. |
-| `"dmas_hybrid"` | Faster approximation of DMAS-CCF-ACF using half-sample delay tables and axial cubic splines (`rcabeam.dmas.hybrid`). |
-
-`dmas_hybrid` is an approximation, experimental and unvalidated on acquired data.
-
-**Dual-stage extrapolation.** `dmas_hybrid` beamforms one reference elevation plane per aperture and extrapolates it with the row-column mapping of [Præsius et al., IEEE TUFFC 72(1), 2025](https://doi.org/10.1109/TUFFC.2024.3509683). That mapping is derived for defocused emissions. For plane waves its path error grows away from the reference plane (about 0.3 wavelengths at 15 MHz and ±4 mm elevation), which is part of this method's error. The same idea applied to OPW was no faster than OPW (the per-depth receive apertures force each plane to be recomputed about 12 times) and gave 20–25% blood IQ error on the benchmark scene, so the two-stage variants of OPW and St-SW were removed.
-
-## Usage
-
-Inputs are complex64 `(samples, channels, angles, frames)` arrays (frames last, contiguous). The grid is `(x, z, y)` vectors in meters, angles are in radians and `t_start` is the first-sample time in seconds.
+## Quick Start
 
 ```python
-from rcabeam import RCAGeometry, beamform_ensemble, ensemble_pd_from_channels
+from rcabeam import RCAGeometry, ensemble_pd_from_channels
 
-geom = RCAGeometry(x_elements, y_elements, fs=20e6, f_demod=15e6)
+geom = RCAGeometry(x_el=x_elements, y_el=y_elements, fs=20e6, f_demod=15e6)
 power = ensemble_pd_from_channels(rc, cr, angles, t_start, (x, z, y), geom, method="opw")  # (nx, nz, ny)
-iq = beamform_ensemble(rc, cr, angles, t_start, (x, z, y), geom)  # adds a frame axis
 ```
 
-- **Clutter filtering:** `svd_clutter_filter(iq, rank_start=...)` before `power_doppler`. For XDoppler, filter the separate RC/CR ensembles from `beamform_apertures`, then take `abs(mean(r * q.conj(), axis=-1))`. GPU filters are in `rcabeam.gpu_clutter`. To filter channel data, estimate the basis on `rcabeam.fast_time_window` (the samples that map to the imaged depths) and apply it to all samples; echoes from outside the volume otherwise take singular components.
-- **Interpolation:** `interpolation="linear"` (default), `"nearest"` or `"cubic"` (Catmull-Rom) sets how channel IQ is interpolated in fast time. Cubic is about 1.5x slower and much more accurate when the IQ rate is close to the signal bandwidth; `validation/interpolation.py` quantifies this.
-- **int16 input:** `OpwWorkspace.pack_int16` takes Verasonics BS-mode data, interleaved int16 `(I, Q)` shaped `(samples, channels, angles, frames, 2)`, and converts it to `I - jQ` on the GPU, halving the transfer. I and Q are taken as simultaneous, but the BS modes sample Q a quarter carrier period after I; `rcabeam.iq` describes what this assumes and how large the effect was on a Field II phantom (velocity unchanged; with strong tissue clutter and an SVD filter, maps 4-13% different and about 3 dB less contrast).
-- **Backscatter tensor imaging:** `rcabeam.bti` estimates the in-plane fiber orientation of a kernel from RC and CR channel data. `bti_coherence(rc, cr, angles, t_start, geom, x_index, y_index, depths, subaperture=..., method="fmas")` returns the 2-D coherence map of FMAS-BTI or Cross-BTI, and `tensor_orientation` its fiber direction and anisotropy. Build `geom` with `fnumber=None`, and choose the sub-aperture for your probe and depth; `validation/bti_compare.py` checks both on simulated fiber phantoms and compares them with the published RCA-BTI alternatives (rotated RCA, rotated linear probe, sub-plane-wave vector sum).
-- **Repeated acquisitions:** `rcabeam.gpu.OpwWorkspace` reuses device buffers. Native callers can use the [C API](include/rcabeam.h).
+`rc` and `cr` are complex64 arrays shaped `(samples, channels, angles, frames)`, the grid
+is in meters and the angles in radians. `just quickstart` runs a complete example on a
+simulated scatterer.
 
-## Layout
+See the [documentation](https://samuel.diebolt.io/rcabeam/) for the user guide, the
+equations behind each method and the API reference.
 
-- `examples/`: how to use the library (`quickstart.py`, the napari viewer).
-- `benchmarks/`: how fast it is, per method and for the full pipeline including clutter filtering.
-- `validation/`: how accurate it is, against ground truth and against independent simulators (Field II).
-- `support/`: the RC15gV probe, scenes and GPU monitor shared by the above.
+## Citing rcabeam
 
-Run everything from the repository root as a module, or through `just`:
+rcabeam does not yet have its own publication. If you use it in your research, please
+cite the archived version you used:
+
+> Le Meur-Diebolt, S., & Leroy, H. (2026). rcabeam (v0.1.0). *Zenodo*.
+> https://doi.org/10.5281/zenodo.24571234
+
+## Development
 
 ```bash
-uv run --no-sync python -m examples.quickstart                       # Locate a simulated point scatterer.
-uv run --no-sync python -m examples.visualize                        # All methods in napari.
-uv run --no-sync python -m benchmarks.timing --output after.json     # Full pipeline (upload, SVD filter, beamform), every method.
-uv run --no-sync python -m benchmarks.timing --compare before.json after.json   # Per-method changes, no GPU needed.
-uv run --no-sync python -m benchmarks.clutter                        # GPU clutter filters against the SVD reference.
-uv run --no-sync python -m benchmarks.storage_estimate               # Storage and data rates: RCA vs linear vs matrix probes.
-uv run --no-sync python -m validation.interpolation                  # Interpolation error against the IQ sampling rate.
-uv run --no-sync python -m validation.spinning_ball score            # Field II spinning ball; see validation/spinning_ball/README.md.
-uv run --no-sync python -m validation.bti_compare --output bti.json  # Against the published RCA-BTI methods (about 30 min on a CPU).
+uv sync --locked --extra gpu --group dev   # Install dependencies and build the extension.
+just test                                  # Run tests.
+just pre-commit                            # Run linting, formatting, type and docstring checks.
+just docs                                  # Build the documentation.
+just bench                                 # Time every method; see the benchmarks guide.
 ```
 
-Use `--help` on any of them for options. Benchmarks use a synthetic RC15gV scene and need a GPU with several GiB free; on a 12 GiB card, close other GPU programs first.
+## License
+
+BSD-3-Clause. See `LICENSE`.

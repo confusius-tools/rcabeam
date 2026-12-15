@@ -1,3 +1,7 @@
+---
+icon: lucide/gauge
+---
+
 # Velocity
 
 [`rcabeam.velocity`](../api/velocity.md) estimates the axial velocity \(v\) of each voxel from the slow-time phase of
@@ -5,7 +9,7 @@ clutter-filtered IQ. Velocities are in m/s and positive away from the probe.
 
 ## Phase convention
 
-An echo from depth \(z\) carries the phase \(e^{-j 2\pi f_0 (2z/c)}\) (see [Conventions](../conventions.md#iq-phase)).
+An echo from depth \(z\) carries the phase \(e^{-j 2\pi f_0 (2z/c)}\) (see [Conventions](conventions.md#iq-phase)).
 A scatterer moving away at \(v\) travels \(vT\) between two volumes \(T\) apart, so the phase changes by
 
 \[

@@ -1,3 +1,7 @@
+---
+icon: lucide/flask-conical
+---
+
 # Benchmarks and Validation
 
 The repository separates usage, speed and accuracy:

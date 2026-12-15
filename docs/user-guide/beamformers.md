@@ -1,7 +1,11 @@
+---
+icon: lucide/radar
+---
+
 # Beamformers
 
 Every beamformer starts from the per-angle volumes \(A^{\mathrm{RC}}_\theta\) and \(A^{\mathrm{CR}}_\theta\) defined
-in [Conventions](../conventions.md#per-angle-volumes), or from the delayed channels \(d_{\theta n}\) before they are
+in [Conventions](conventions.md#per-angle-volumes), or from the delayed channels \(d_{\theta n}\) before they are
 summed. Select one with `method=` in [`ensemble_pd_from_channels`][rcabeam.ensemble.ensemble_pd_from_channels]:
 
 | `method` | Combines | Output | Complex IQ available |

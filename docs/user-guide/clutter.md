@@ -1,3 +1,7 @@
+---
+icon: lucide/filter
+---
+
 # Clutter Filtering
 
 The beamformers do not filter clutter. On acquired data, beamform to complex IQ, remove the slowly varying tissue

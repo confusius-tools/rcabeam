@@ -1,3 +1,7 @@
+---
+icon: lucide/filter
+---
+
 # Clutter Filtering
 
 ::: rcabeam.clutter

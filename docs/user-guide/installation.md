@@ -1,3 +1,7 @@
+---
+icon: lucide/download
+---
+
 # Installation
 
 rcabeam needs Python 3.11 or later and [uv](https://docs.astral.sh/uv/). It is not on PyPI; install it from a clone of
@@ -38,10 +42,3 @@ PYTHONPATH=src uv run --no-sync python -m pytest -q
 
 Tests that need the extension are skipped. `ensemble_pd_from_channels`, `beamform_ensemble` and `beamform_apertures`
 need the extension; `delay_rca_channels` and `delay_rca_channel_data` fall back to NumPy.
-
-## Building the documentation
-
-```bash
-just docs        # Build into site/ and fail on warnings.
-just serve-docs  # Serve with live reload.
-```

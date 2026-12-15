@@ -1,3 +1,7 @@
+---
+icon: lucide/sigma
+---
+
 # `rcabeam.dmas`
 
 ::: rcabeam.dmas.core

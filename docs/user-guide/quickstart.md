@@ -1,3 +1,7 @@
+---
+icon: lucide/zap
+---
+
 # Quickstart
 
 This example simulates one point scatterer on a small row-column array, beamforms it with OPW and checks where the
@@ -50,8 +54,8 @@ The grid is given as three coordinate vectors and the output is indexed `(x, z, 
 
 ## Next steps
 
-- Use `method=` to choose another [beamformer](guide/beamformers.md).
-- On real data, [filter clutter](guide/clutter.md) before computing power: get the IQ with
+- Use `method=` to choose another [beamformer](beamformers.md).
+- On real data, [filter clutter](clutter.md) before computing power: get the IQ with
   [`beamform_ensemble`][rcabeam.ensemble.beamform_ensemble] instead.
 - For many ensembles of the same shape, reuse GPU buffers with
-  [`OpwWorkspace`][rcabeam.gpu.OpwWorkspace] (see [Performance](guide/performance.md)).
+  [`OpwWorkspace`][rcabeam.gpu.OpwWorkspace] (see [Performance](performance.md)).
