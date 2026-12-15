@@ -10,22 +10,10 @@ repo_url = "https://github.com/sdiebolt/rcabeam"
 repo_name = "sdiebolt/rcabeam"
 edit_uri = "edit/main/docs/"
 extra_css = ["stylesheets/extra.css"]
-extra_javascript = [
-    "javascripts/mathjax.js",
-    "https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js",
-]
 nav = [
     { "Home" = "index.md" },
     { "User Guide" = [
         { "Installation" = "user-guide/installation.md" },
-        { "Quickstart" = "user-guide/quickstart.md" },
-        { "Conventions" = "user-guide/conventions.md" },
-        { "Beamformers" = "user-guide/beamformers.md" },
-        { "Clutter Filtering" = "user-guide/clutter.md" },
-        { "Velocity" = "user-guide/velocity.md" },
-        { "Backscatter Tensor Imaging" = "user-guide/bti.md" },
-        { "Performance" = "user-guide/performance.md" },
-        { "Benchmarks and Validation" = "user-guide/validation.md" },
     ]},
     { "API Reference" = [
         { "Overview" = "api/index.md" },
@@ -124,9 +112,6 @@ summary = true
 [project.markdown_extensions.toc]
 toc_depth = 3
 permalink = true
-
-[project.markdown_extensions.pymdownx.arithmatex]
-generic = true
 
 [project.markdown_extensions.pymdownx.details]
 

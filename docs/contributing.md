@@ -76,7 +76,7 @@ just pre-commit
 Changes to the kernels should not slow them down or make them less accurate. Run
 `just bench --output before.json` before and `just bench --output after.json` after
 your change, compare them with `just bench --compare before.json after.json`, and
-run the relevant [validation](user-guide/validation.md) scripts.
+run the relevant [validation](https://github.com/sdiebolt/rcabeam/tree/main/validation) scripts.
 
 ### Documentation
 

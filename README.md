@@ -1,6 +1,7 @@
-[![Python versions](https://img.shields.io/badge/python-3.11%2B-0099e5?style=flat-square&logo=python&logoColor=white)](https://www.python.org)
+[![PyPI version](https://img.shields.io/pypi/v/rcabeam?style=flat-square&color=d93a54&label=PyPI)](https://pypi.org/project/rcabeam/)
+[![Python versions](https://img.shields.io/pypi/pyversions/rcabeam?style=flat-square&color=0099e5&logo=python&logoColor=white)](https://pypi.org/project/rcabeam/)
 [![License](https://img.shields.io/github/license/sdiebolt/rcabeam?style=flat-square&color=3ad9a4)](https://github.com/sdiebolt/rcabeam/blob/main/LICENSE)
-[![Zenodo DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.24571234-8b7ff7?style=flat-square)](https://doi.org/10.5281/zenodo.24571234)
+[![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.24571234-8b7ff7?style=flat-square)](https://doi.org/10.5281/zenodo.24571234)
 
 # rcabeam
 
@@ -22,7 +23,7 @@ with Python bindings, and NumPy references for each of them.
 
 ## Installation
 
-rcabeam is not on PyPI. It needs Python 3.11 or later, [uv](https://docs.astral.sh/uv/),
+rcabeam is not on PyPI. It needs Python 3.12 to 3.14, [uv](https://docs.astral.sh/uv/),
 and the CUDA toolkit, since the extension is built at install time:
 
 ```bash
@@ -47,8 +48,8 @@ power = ensemble_pd_from_channels(rc, cr, angles, t_start, (x, z, y), geom, meth
 is in meters and the angles in radians. `just quickstart` runs a complete example on a
 simulated scatterer.
 
-See the [documentation](https://samuel.diebolt.io/rcabeam/) for the user guide, the
-equations behind each method and the API reference.
+See the [documentation](https://samuel.diebolt.io/rcabeam/) for installation options and
+the API reference.
 
 ## Citing rcabeam
 

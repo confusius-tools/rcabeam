@@ -29,7 +29,3 @@ Or in BibTeX format:
 
 The repository's `CITATION.cff` has the same metadata, and GitHub shows it under "Cite
 this repository".
-
-Please also cite the papers behind the methods you use. They are listed at the bottom of
-the [Beamformers](user-guide/beamformers.md), [Velocity](user-guide/velocity.md) and
-[Backscatter Tensor Imaging](user-guide/bti.md) pages.

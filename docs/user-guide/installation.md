@@ -4,7 +4,7 @@ icon: lucide/download
 
 # Installation
 
-rcabeam needs Python 3.11 or later and [uv](https://docs.astral.sh/uv/). It is not on PyPI; install it from a clone of
+rcabeam needs Python 3.12 to 3.14 and [uv](https://docs.astral.sh/uv/). It is not on PyPI; install it from a clone of
 the repository.
 
 ## With a GPU
