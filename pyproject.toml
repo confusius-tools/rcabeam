@@ -13,7 +13,13 @@ authors = [
     { name = "Samuel Le Meur-Diebolt" },
     { name = "Henri Leroy" },
 ]
-requires-python = ">=3.11"
+requires-python = ">=3.12,<3.15"
+classifiers = [
+    "Programming Language :: Python",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+]
 dependencies = ["numpy>=2.0"]
 
 [project.optional-dependencies]
@@ -44,7 +50,7 @@ CMAKE_EXPORT_COMPILE_COMMANDS = true
 no-build-isolation-package = ["rcabeam"]
 
 [tool.ruff]
-target-version = "py311"
+target-version = "py312"
 line-length = 120
 exclude = [".venv"]
 
