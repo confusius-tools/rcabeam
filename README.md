@@ -56,9 +56,9 @@ the API reference.
 ## Citing rcabeam
 
 rcabeam does not yet have its own publication. If you use it in your research, please
-cite the archived version you used:
+cite it through Zenodo:
 
-> Le Meur-Diebolt, S., & Leroy, H. (2026). rcabeam (v0.1.0). *Zenodo*.
+> Le Meur-Diebolt, S., & Leroy, H. (2026). rcabeam. *Zenodo*.
 > https://doi.org/10.5281/zenodo.24571234
 
 ## Development
