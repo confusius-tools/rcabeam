@@ -33,6 +33,7 @@ matrix = [
 [dependency-groups]
 dev = ["pytest>=8", "scipy", "rich>=14.0", "ruff>=0.14", "ty>=0.0.104", "prek", "scikit-build-core>=0.10", "nanobind>=3.0.1,<4", "cmake>=3.26", "ninja>=1.11"]
 docs = [
+    "mike",
     "mkdocstrings[python]>=1.0.4",
     "zensical>=0.0.67",
 ]
@@ -41,9 +42,29 @@ docs = [
 minimum-version = "build-system.requires"
 build-dir = "build/{wheel_tag}"
 wheel.packages = ["src/rcabeam"]
+# One abi3 wheel for Python 3.12 and later; the extension uses nanobind's stable ABI.
+wheel.py-api = "cp312"
+# Sources compiled into the extension; dmas/hybrid.cu stays because CuPy compiles it at runtime.
+wheel.exclude = ["rcabeam/core.cu", "rcabeam/ensemble.cu", "rcabeam/bindings"]
 
 [tool.scikit-build.cmake.define]
 CMAKE_EXPORT_COMPILE_COMMANDS = true
+
+[tool.cibuildwheel]
+# The wheel is abi3, so one build covers every supported Python.
+build = "cp312-manylinux_x86_64"
+# Builds run without isolation, as in development, so the build requirements are installed explicitly.
+before-build = "uv pip install --system 'scikit-build-core>=0.10' 'nanobind>=3.0.1,<4' 'cmake>=3.26' ninja"
+build-frontend = { name = "build[uv]", args = ["--no-isolation"] }
+build-verbosity = 1
+
+[tool.cibuildwheel.linux]
+# A manylinux image with the CUDA 13 toolkit, as mach-beamform uses
+# (https://github.com/Forest-Neurotech/mach/blob/main/pyproject.toml).
+manylinux-x86_64-image = "sameli/manylinux_2_34_x86_64_cuda_13.0"
+# Native code for every architecture CUDA 13 supports that users are likely to have, and PTX for newer
+# ones, instead of the build machine's GPU.
+environment = { CUDAARCHS = "75-real;80-real;86-real;89-real;90-real;100-real;120" }
 
 [tool.uv]
 # Keep build-header paths in .venv so clangd can use them after the build.
@@ -85,3 +106,7 @@ checks = [
 [tool.pytest.ini_options]
 pythonpath = ["."]  # The repository root, for the support, benchmarks, validation and examples packages.
 markers = ["cuda_extension: executes kernels in the compiled rcabeam CUDA module"]
+
+[tool.uv.sources]
+# The Zensical-compatible fork, as in voxeldata.
+mike = { git = "https://github.com/squidfunk/mike.git" }
