@@ -1,0 +1,2029 @@
+
+
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Experimental row-column-array ultrasound beamforming in CUDA, with Python bindings and NumPy references.">
+      
+      
+        <meta name="author" content="The rcabeam developers">
+      
+      
+        <link rel="canonical" href="https://confusius.tools/rcabeam/dev/api/ensemble/">
+      
+      
+      
+      
+        <link rel="prev" href="../">
+      
+      
+        <link rel="next" href="../sim/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="zensical-0.1.5">
+    
+    
+      
+        <title>Reconstruction - rcabeam</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.5cb9f1ba.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/modern/palette.b60ce83d.min.css">
+      
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,500,500i,700,700i%7CJetBrains+Mono:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"JetBrains Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-hidden="true"></label>
+    <div data-md-component="skip">
+      <a href="#__skip" class="md-skip">
+        Skip to content
+      </a>
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="rcabeam" class="md-header__button md-logo" aria-label="rcabeam" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-book-open" viewBox="0 0 24 24"><path d="M12 5v16M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+      <span class="md-visually-hidden">Navigation</span>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            rcabeam
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Reconstruction
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="None" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="None" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+          <span class="md-visually-hidden">Search</span>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/confusius-tools/rcabeam" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+  </div>
+  <div class="md-source__repository">
+    confusius-tools/rcabeam
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+      
+        
+      
+    
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../user-guide/installation/" class="md-tabs__link">
+          
+  
+  User Guide
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+      
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../" class="md-tabs__link">
+          
+  
+  API Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../contributing/" class="md-tabs__link">
+        
+  
+  Community
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../citing/" class="md-tabs__link">
+        
+  
+  Citing
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="rcabeam" class="md-nav__button md-logo" aria-label="rcabeam" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-book-open" viewBox="0 0 24 24"><path d="M12 5v16M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg>
+
+    </a>
+    rcabeam
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/confusius-tools/rcabeam" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+  </div>
+  <div class="md-source__repository">
+    confusius-tools/rcabeam
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  User Guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  User Guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/installation/" class="md-nav__link">
+        
+  
+  
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-download" viewBox="0 0 24 24"><path d="M12 15V3M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>
+  
+  <span class="md-ellipsis">
+    
+  
+  Installation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  API Reference
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  API Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-box" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg>
+  
+  <span class="md-ellipsis">
+    
+  
+  Reconstruction
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="././" class="md-nav__link md-nav__link--active">
+        
+  
+  
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-box" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg>
+  
+  <span class="md-ellipsis">
+    
+  
+  Reconstruction
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#rcabeam.ensemble" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-module"></code>&nbsp;ensemble
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="ensemble">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#rcabeam.ensemble.EnsembleTiming" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-class"></code>&nbsp;EnsembleTiming
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rcabeam.ensemble.opw_voxel_order" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-function"></code>&nbsp;opw_voxel_order
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rcabeam.ensemble.ensemble_pd_from_channels" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-function"></code>&nbsp;ensemble_pd_from_channels
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rcabeam.ensemble.beamform_ensemble" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-function"></code>&nbsp;beamform_ensemble
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rcabeam.ensemble.beamform_apertures" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-function"></code>&nbsp;beamform_apertures
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sim/" class="md-nav__link">
+        
+  
+  
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-grid-3x3" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>
+  
+  <span class="md-ellipsis">
+    
+  
+  Geometry and Delays
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compounding/" class="md-nav__link">
+        
+  
+  
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-layers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></svg>
+  
+  <span class="md-ellipsis">
+    
+  
+  Compounding
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dmas/" class="md-nav__link">
+        
+  
+  
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sigma" viewBox="0 0 24 24"><path d="M18 7V5a1 1 0 0 0-1-1H6.5a.5.5 0 0 0-.4.8l4.5 6a2 2 0 0 1 0 2.4l-4.5 6a.5.5 0 0 0 .4.8H17a1 1 0 0 0 1-1v-2"/></svg>
+  
+  <span class="md-ellipsis">
+    
+  
+  DMAS-CCF-ACF
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../clutter/" class="md-nav__link">
+        
+  
+  
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-filter" viewBox="0 0 24 24"><path d="M10 20a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341L21.74 4.67A1 1 0 0 0 21 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14z"/></svg>
+  
+  <span class="md-ellipsis">
+    
+  
+  Clutter Filtering
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../velocity/" class="md-nav__link">
+        
+  
+  
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-gauge" viewBox="0 0 24 24"><path d="m12 14 4-4M3.34 19a10 10 0 1 1 17.32 0"/></svg>
+  
+  <span class="md-ellipsis">
+    
+  
+  Velocity
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../bti/" class="md-nav__link">
+        
+  
+  
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-waypoints" viewBox="0 0 24 24"><path d="m10.586 5.414-5.172 5.172M18.586 13.414l-5.172 5.172M6 12h12"/><circle cx="12" cy="20" r="2"/><circle cx="12" cy="4" r="2"/><circle cx="20" cy="12" r="2"/><circle cx="4" cy="12" r="2"/></svg>
+  
+  <span class="md-ellipsis">
+    
+  
+  Backscatter Tensor Imaging
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gpu/" class="md-nav__link">
+        
+  
+  
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-cpu" viewBox="0 0 24 24"><path d="M12 20v2M12 2v2M17 20v2M17 2v2M2 12h2M2 17h2M2 7h2M20 12h2M20 17h2M20 7h2M7 20v2M7 2v2"/><rect width="16" height="16" x="4" y="4" rx="2"/><rect width="8" height="8" x="8" y="8" rx="1"/></svg>
+  
+  <span class="md-ellipsis">
+    
+  
+  GPU Workspace
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../iq/" class="md-nav__link">
+        
+  
+  
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-binary" viewBox="0 0 24 24"><rect width="4" height="6" x="14" y="14" rx="2"/><rect width="4" height="6" x="6" y="4" rx="2"/><path d="M6 20h4M14 10h4M6 14h2v6M14 4h2v6"/></svg>
+  
+  <span class="md-ellipsis">
+    
+  
+  int16 IQ
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/" class="md-nav__link">
+        
+  
+  
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M16 3.128a4 4 0 0 1 0 7.744M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></svg>
+  
+  <span class="md-ellipsis">
+    
+  
+  Community
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../citing/" class="md-nav__link">
+        
+  
+  
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-quote" viewBox="0 0 24 24"><path d="M16 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2zM5 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z"/></svg>
+  
+  <span class="md-ellipsis">
+    
+  
+  Citing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#rcabeam.ensemble" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-module"></code>&nbsp;ensemble
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="ensemble">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#rcabeam.ensemble.EnsembleTiming" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-class"></code>&nbsp;EnsembleTiming
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rcabeam.ensemble.opw_voxel_order" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-function"></code>&nbsp;opw_voxel_order
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rcabeam.ensemble.ensemble_pd_from_channels" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-function"></code>&nbsp;ensemble_pd_from_channels
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rcabeam.ensemble.beamform_ensemble" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-function"></code>&nbsp;beamform_ensemble
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rcabeam.ensemble.beamform_apertures" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-function"></code>&nbsp;beamform_apertures
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+                
+
+
+
+  
+
+
+  <nav class="md-path" aria-label="Navigation" >
+    <ol class="md-path__list">
+      
+        
+  
+  
+    <li class="md-path__item">
+      <a href="../.." class="md-path__link">
+        
+  
+  <span class="md-ellipsis">
+    Home
+  </span>
+
+      </a>
+    </li>
+  
+
+      
+      
+        
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+      <li class="md-path__item">
+        <a href="../" class="md-path__link">
+          
+  
+  <span class="md-ellipsis">
+    API Reference
+  </span>
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ol>
+  </nav>
+
+              
+              <article class="md-content__inner md-typeset">
+                <a id="__skip" tabindex="-1"></a>
+                
+                  
+
+  
+  
+
+
+<h1 id="rcabeamensemble"><code>rcabeam.ensemble</code><a class="headerlink" href="#rcabeamensemble" title="Permanent link">&para;</a></h1>
+
+
+<div class="doc doc-object doc-module">
+
+
+
+<h2 id="rcabeam.ensemble" class="doc doc-heading">
+            <span class="doc doc-object-name doc-module-name">ensemble</span>
+
+
+<a href="#rcabeam.ensemble" class="headerlink" title="Permanent link">&para;</a></h2>
+
+    <div class="doc doc-contents first">
+
+        <p>Frame-batched RCA reconstruction with warp-shared geometry.</p>
+
+
+
+
+
+
+
+
+
+
+<p><span class="doc-section-title">Classes:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+          <b><code><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;EnsembleTiming&lt;/span&gt; (&lt;code&gt;rcabeam.ensemble.EnsembleTiming&lt;/code&gt;)" href="./#rcabeam.ensemble.EnsembleTiming">EnsembleTiming</a></code></b>
+          –
+          <div class="doc-md-description">
+            <p>Wall time in seconds of copying the RC/CR channels to the GPU.</p>
+          </div>
+        </li>
+    </ul>
+
+
+
+
+<p><span class="doc-section-title">Functions:</span></p>
+    <ul>
+          <li class="doc-section-item field-body">
+            <b><code><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;opw_voxel_order&lt;/span&gt; (&lt;code&gt;rcabeam.ensemble.opw_voxel_order&lt;/code&gt;)" href="./#rcabeam.ensemble.opw_voxel_order">opw_voxel_order</a></code></b>
+            –
+            <div class="doc-md-description">
+              <p>Order Cartesian voxels in 2-by-4 lateral patches, preserving all tails.</p>
+            </div>
+          </li>
+          <li class="doc-section-item field-body">
+            <b><code><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;ensemble_pd_from_channels&lt;/span&gt; (&lt;code&gt;rcabeam.ensemble.ensemble_pd_from_channels&lt;/code&gt;)" href="./#rcabeam.ensemble.ensemble_pd_from_channels">ensemble_pd_from_channels</a></code></b>
+            –
+            <div class="doc-md-description">
+              <p>Beamform a channel ensemble and reduce it over frames to a power volume.</p>
+            </div>
+          </li>
+          <li class="doc-section-item field-body">
+            <b><code><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;beamform_ensemble&lt;/span&gt; (&lt;code&gt;rcabeam.ensemble.beamform_ensemble&lt;/code&gt;)" href="./#rcabeam.ensemble.beamform_ensemble">beamform_ensemble</a></code></b>
+            –
+            <div class="doc-md-description">
+              <p>Beamform a channel ensemble into one complex volume per frame.</p>
+            </div>
+          </li>
+          <li class="doc-section-item field-body">
+            <b><code><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;beamform_apertures&lt;/span&gt; (&lt;code&gt;rcabeam.ensemble.beamform_apertures&lt;/code&gt;)" href="./#rcabeam.ensemble.beamform_apertures">beamform_apertures</a></code></b>
+            –
+            <div class="doc-md-description">
+              <p>Return separately compounded RC and CR IQ, each shaped (nx, nz, ny, frames).</p>
+            </div>
+          </li>
+    </ul>
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-class">
+
+
+
+<h3 id="rcabeam.ensemble.EnsembleTiming" class="doc doc-heading">
+            <span class="doc doc-object-name doc-class-name">EnsembleTiming</span>
+
+
+<a href="#rcabeam.ensemble.EnsembleTiming" class="headerlink" title="Permanent link">&para;</a></h3>
+
+
+    <div class="doc doc-contents ">
+            <p class="doc doc-class-bases">
+              Bases: <code><a class="autorefs autorefs-external" title="&lt;code&gt;typing.TypedDict&lt;/code&gt;" href="https://docs.python.org/3/library/typing.html#typing.TypedDict">TypedDict</a></code></p>
+
+
+
+        <p>Wall time in seconds of copying the RC/CR channels to the GPU.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="rcabeam.ensemble.opw_voxel_order" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">opw_voxel_order</span>
+
+
+<a href="#rcabeam.ensemble.opw_voxel_order" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">opw_voxel_order</span><span class="p">(</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    <span class="n"><a class="autorefs autorefs-internal" title="&lt;b&gt;&lt;code&gt;shape&lt;/code&gt;&lt;/b&gt; (&lt;code&gt;rcabeam.ensemble.opw_voxel_order(shape)&lt;/code&gt;)" href="./#rcabeam.ensemble.opw_voxel_order(shape)">shape</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple">tuple</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#int">int</a></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#int">int</a></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#int">int</a></span><span class="p">],</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.intp&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.intp">intp</a></span><span class="p">]</span>
+</span></code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Order Cartesian voxels in 2-by-4 lateral patches, preserving all tails.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+<h4 id="rcabeam.ensemble.opw_voxel_order(shape)" class="doc doc-heading doc-heading-parameter">              <b><code>shape</code></b>
+<a href="#rcabeam.ensemble.opw_voxel_order(shape)" class="headerlink" title="Permanent link">&para;</a></h4>              (<code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple">tuple</a>[<a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#int">int</a>, <a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#int">int</a>, <a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#int">int</a>]</code>)
+          –
+          <div class="doc-md-description">
+            <p>Positive grid dimensions <code>(nx, nz, ny)</code>.</p>
+          </div>
+        </li>
+    </ul>
+
+
+<p><span class="doc-section-title">Returns:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+              <code>ndarray</code>
+          –
+          <div class="doc-md-description">
+            <p>Canonical flat indices in traversal order. Scatter reconstructed values
+into these indices to restore the original <code>(x, z, y)</code> layout.</p>
+          </div>
+        </li>
+    </ul>
+
+
+<p><span class="doc-section-title">Raises:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+              <code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError">ValueError</a></code>
+            –
+          <div class="doc-md-description">
+            <p>A grid dimension is nonpositive.</p>
+          </div>
+        </li>
+    </ul>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="rcabeam.ensemble.ensemble_pd_from_channels" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">ensemble_pd_from_channels</span>
+
+
+<a href="#rcabeam.ensemble.ensemble_pd_from_channels" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">ensemble_pd_from_channels</span><span class="p">(</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    <span class="n"><a class="autorefs autorefs-internal" title="&lt;b&gt;&lt;code&gt;rc&lt;/code&gt;&lt;/b&gt; (&lt;code&gt;rcabeam.ensemble.ensemble_pd_from_channels(rc)&lt;/code&gt;)" href="./#rcabeam.ensemble.ensemble_pd_from_channels(rc)">rc</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.complex64&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.complex64">complex64</a></span><span class="p">],</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    <span class="n"><a class="autorefs autorefs-internal" title="&lt;b&gt;&lt;code&gt;cr&lt;/code&gt;&lt;/b&gt; (&lt;code&gt;rcabeam.ensemble.ensemble_pd_from_channels(cr)&lt;/code&gt;)" href="./#rcabeam.ensemble.ensemble_pd_from_channels(cr)">cr</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.complex64&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.complex64">complex64</a></span><span class="p">],</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    <span class="n"><a class="autorefs autorefs-internal" title="&lt;b&gt;&lt;code&gt;angles&lt;/code&gt;&lt;/b&gt; (&lt;code&gt;rcabeam.ensemble.ensemble_pd_from_channels(angles)&lt;/code&gt;)" href="./#rcabeam.ensemble.ensemble_pd_from_channels(angles)">angles</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.floating&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.floating">floating</a></span><span class="p">],</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    <span class="n"><a class="autorefs autorefs-internal" title="&lt;b&gt;&lt;code&gt;t_start&lt;/code&gt;&lt;/b&gt; (&lt;code&gt;rcabeam.ensemble.ensemble_pd_from_channels(t_start)&lt;/code&gt;)" href="./#rcabeam.ensemble.ensemble_pd_from_channels(t_start)">t_start</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#float">float</a></span> <span class="o">|</span> <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.floating&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.floating">floating</a></span><span class="p">],</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    <span class="n"><a class="autorefs autorefs-internal" title="&lt;b&gt;&lt;code&gt;grid&lt;/code&gt;&lt;/b&gt; (&lt;code&gt;rcabeam.ensemble.ensemble_pd_from_channels(grid)&lt;/code&gt;)" href="./#rcabeam.ensemble.ensemble_pd_from_channels(grid)">grid</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple">tuple</a></span><span class="p">[</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>        <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.floating&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.floating">floating</a></span><span class="p">],</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>        <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.floating&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.floating">floating</a></span><span class="p">],</span>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>        <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.floating&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.floating">floating</a></span><span class="p">],</span>
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>    <span class="p">],</span>
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>    <span class="n"><a class="autorefs autorefs-internal" title="&lt;b&gt;&lt;code&gt;geom&lt;/code&gt;&lt;/b&gt; (&lt;code&gt;rcabeam.ensemble.ensemble_pd_from_channels(geom)&lt;/code&gt;)" href="./#rcabeam.ensemble.ensemble_pd_from_channels(geom)">geom</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;RCAGeometry&lt;/span&gt;
+
+
+  &lt;span class=&quot;doc doc-labels&quot;&gt;
+      &lt;small class=&quot;doc doc-label doc-label-dataclass&quot;&gt;&lt;code&gt;dataclass&lt;/code&gt;&lt;/small&gt;
+  &lt;/span&gt; (&lt;code&gt;rcabeam.sim.RCAGeometry&lt;/code&gt;)" href="../sim/#rcabeam.sim.RCAGeometry">RCAGeometry</a></span><span class="p">,</span>
+</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>    <span class="o">*</span><span class="p">,</span>
+</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>    <span class="n"><a class="autorefs autorefs-internal" title="&lt;b&gt;&lt;code&gt;method&lt;/code&gt;&lt;/b&gt; (&lt;code&gt;rcabeam.ensemble.ensemble_pd_from_channels(method)&lt;/code&gt;)" href="./#rcabeam.ensemble.ensemble_pd_from_channels(method)">method</a></span><span class="p">:</span> <span class="n"><span title="rcabeam.ensemble.Method">Method</span></span> <span class="o">=</span> <span class="s2">"opw"</span><span class="p">,</span>
+</span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>    <span class="n"><a class="autorefs autorefs-internal" title="&lt;b&gt;&lt;code&gt;k&lt;/code&gt;&lt;/b&gt; (&lt;code&gt;rcabeam.ensemble.ensemble_pd_from_channels(k)&lt;/code&gt;)" href="./#rcabeam.ensemble.ensemble_pd_from_channels(k)">k</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#int">int</a></span> <span class="o">=</span> <span class="mi">2</span><span class="p">,</span>
+</span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>    <span class="n"><a class="autorefs autorefs-internal" title="&lt;b&gt;&lt;code&gt;frame_chunk&lt;/code&gt;&lt;/b&gt; (&lt;code&gt;rcabeam.ensemble.ensemble_pd_from_channels(frame_chunk)&lt;/code&gt;)" href="./#rcabeam.ensemble.ensemble_pd_from_channels(frame_chunk)">frame_chunk</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#int">int</a></span> <span class="o">=</span> <span class="mi">128</span><span class="p">,</span>
+</span><span id="__span-0-16"><a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>    <span class="n"><a class="autorefs autorefs-internal" title="&lt;b&gt;&lt;code&gt;timings&lt;/code&gt;&lt;/b&gt; (&lt;code&gt;rcabeam.ensemble.ensemble_pd_from_channels(timings)&lt;/code&gt;)" href="./#rcabeam.ensemble.ensemble_pd_from_channels(timings)">timings</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;EnsembleTiming&lt;/span&gt; (&lt;code&gt;rcabeam.ensemble.EnsembleTiming&lt;/code&gt;)" href="./#rcabeam.ensemble.EnsembleTiming">EnsembleTiming</a></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="__span-0-17"><a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>    <span class="n"><a class="autorefs autorefs-internal" title="&lt;b&gt;&lt;code&gt;iq_storage&lt;/code&gt;&lt;/b&gt; (&lt;code&gt;rcabeam.ensemble.ensemble_pd_from_channels(iq_storage)&lt;/code&gt;)" href="./#rcabeam.ensemble.ensemble_pd_from_channels(iq_storage)">iq_storage</a></span><span class="p">:</span> <span class="n"><span title="rcabeam.ensemble.IQStorage">IQStorage</span></span> <span class="o">=</span> <span class="s2">"float32"</span><span class="p">,</span>
+</span><span id="__span-0-18"><a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>    <span class="n"><a class="autorefs autorefs-internal" title="&lt;b&gt;&lt;code&gt;interpolation&lt;/code&gt;&lt;/b&gt; (&lt;code&gt;rcabeam.ensemble.ensemble_pd_from_channels(interpolation)&lt;/code&gt;)" href="./#rcabeam.ensemble.ensemble_pd_from_channels(interpolation)">interpolation</a></span><span class="p">:</span> <span class="n"><span title="rcabeam.sim.Interpolation">Interpolation</span></span> <span class="o">=</span> <span class="s2">"linear"</span><span class="p">,</span>
+</span><span id="__span-0-19"><a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.float32&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.float32">float32</a></span><span class="p">]</span>
+</span></code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Beamform a channel ensemble and reduce it over frames to a power volume.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+<h4 id="rcabeam.ensemble.ensemble_pd_from_channels(rc)" class="doc doc-heading doc-heading-parameter">              <b><code>rc</code></b>
+<a href="#rcabeam.ensemble.ensemble_pd_from_channels(rc)" class="headerlink" title="Permanent link">&para;</a></h4>              (<code><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a>[<a class="autorefs autorefs-external" title="&lt;code&gt;numpy.complex64&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.complex64">complex64</a>]</code>)
+          –
+          <div class="doc-md-description">
+            <p>Complex channel ensembles, <code>(samples, channels, angles, frames)</code>.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h4 id="rcabeam.ensemble.ensemble_pd_from_channels(cr)" class="doc doc-heading doc-heading-parameter">              <b><code>cr</code></b>
+<a href="#rcabeam.ensemble.ensemble_pd_from_channels(cr)" class="headerlink" title="Permanent link">&para;</a></h4>              (<code><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a>[<a class="autorefs autorefs-external" title="&lt;code&gt;numpy.complex64&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.complex64">complex64</a>]</code>)
+          –
+          <div class="doc-md-description">
+            <p>Complex channel ensembles, <code>(samples, channels, angles, frames)</code>.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h4 id="rcabeam.ensemble.ensemble_pd_from_channels(angles)" class="doc doc-heading doc-heading-parameter">              <b><code>angles</code></b>
+<a href="#rcabeam.ensemble.ensemble_pd_from_channels(angles)" class="headerlink" title="Permanent link">&para;</a></h4>              (<code><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a>[<a class="autorefs autorefs-external" title="&lt;code&gt;numpy.floating&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.floating">floating</a>]</code>)
+          –
+          <div class="doc-md-description">
+            <p>Shared RC/CR steering angles in radians.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h4 id="rcabeam.ensemble.ensemble_pd_from_channels(t_start)" class="doc doc-heading doc-heading-parameter">              <b><code>t_start</code></b>
+<a href="#rcabeam.ensemble.ensemble_pd_from_channels(t_start)" class="headerlink" title="Permanent link">&para;</a></h4>              (<code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#float">float</a> | <a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a>[<a class="autorefs autorefs-external" title="&lt;code&gt;numpy.floating&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.floating">floating</a>]</code>)
+          –
+          <div class="doc-md-description">
+            <p>Shared scalar or per-angle first sample time in seconds.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h4 id="rcabeam.ensemble.ensemble_pd_from_channels(grid)" class="doc doc-heading doc-heading-parameter">              <b><code>grid</code></b>
+<a href="#rcabeam.ensemble.ensemble_pd_from_channels(grid)" class="headerlink" title="Permanent link">&para;</a></h4>              (<code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple">tuple</a>[<a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a>[<a class="autorefs autorefs-external" title="&lt;code&gt;numpy.floating&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.floating">floating</a>], <a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a>[<a class="autorefs autorefs-external" title="&lt;code&gt;numpy.floating&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.floating">floating</a>], <a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a>[<a class="autorefs autorefs-external" title="&lt;code&gt;numpy.floating&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.floating">floating</a>]]</code>)
+          –
+          <div class="doc-md-description">
+            <p>Coordinate vectors <code>(x, z, y)</code> in meters.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h4 id="rcabeam.ensemble.ensemble_pd_from_channels(geom)" class="doc doc-heading doc-heading-parameter">              <b><code>geom</code></b>
+<a href="#rcabeam.ensemble.ensemble_pd_from_channels(geom)" class="headerlink" title="Permanent link">&para;</a></h4>              (<code><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;RCAGeometry&lt;/span&gt;
+
+
+  &lt;span class=&quot;doc doc-labels&quot;&gt;
+      &lt;small class=&quot;doc doc-label doc-label-dataclass&quot;&gt;&lt;code&gt;dataclass&lt;/code&gt;&lt;/small&gt;
+  &lt;/span&gt; (&lt;code&gt;rcabeam.sim.RCAGeometry&lt;/code&gt;)" href="../sim/#rcabeam.sim.RCAGeometry">RCAGeometry</a></code>)
+          –
+          <div class="doc-md-description">
+            <p>Geometry and demodulation parameters.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h4 id="rcabeam.ensemble.ensemble_pd_from_channels(method)" class="doc doc-heading doc-heading-parameter">              <b><code>method</code></b>
+<a href="#rcabeam.ensemble.ensemble_pd_from_channels(method)" class="headerlink" title="Permanent link">&para;</a></h4>              (<code><span title="rcabeam.ensemble.Method">Method</span></code>, default:
+                  <code>&#39;opw&#39;</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>Beamformer: <code>opw</code>, <code>xdoppler</code>, <code>rc_fmas</code>, <code>dmas</code> (DMAS-CCF-ACF) or <code>st_sw</code>.
+<code>dmas_hybrid</code> is a faster approximation of <code>dmas</code> (see <code>rcabeam.dmas.hybrid</code>).</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h4 id="rcabeam.ensemble.ensemble_pd_from_channels(k)" class="doc doc-heading doc-heading-parameter">              <b><code>k</code></b>
+<a href="#rcabeam.ensemble.ensemble_pd_from_channels(k)" class="headerlink" title="Permanent link">&para;</a></h4>              (<code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#int">int</a></code>, default:
+                  <code>2</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>Interleaved angle subsets for St-SW, 2 to 4.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h4 id="rcabeam.ensemble.ensemble_pd_from_channels(frame_chunk)" class="doc doc-heading doc-heading-parameter">              <b><code>frame_chunk</code></b>
+<a href="#rcabeam.ensemble.ensemble_pd_from_channels(frame_chunk)" class="headerlink" title="Permanent link">&para;</a></h4>              (<code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#int">int</a></code>, default:
+                  <code>128</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>Frames per batch for <code>dmas_hybrid</code>, bounding its device scratch memory.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h4 id="rcabeam.ensemble.ensemble_pd_from_channels(timings)" class="doc doc-heading doc-heading-parameter">              <b><code>timings</code></b>
+<a href="#rcabeam.ensemble.ensemble_pd_from_channels(timings)" class="headerlink" title="Permanent link">&para;</a></h4>              (<code><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;EnsembleTiming&lt;/span&gt; (&lt;code&gt;rcabeam.ensemble.EnsembleTiming&lt;/code&gt;)" href="./#rcabeam.ensemble.EnsembleTiming">EnsembleTiming</a> | None</code>, default:
+                  <code>None</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>If given, receives <code>raw_upload_seconds</code>, the wall time of copying the
+channels to the GPU.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h4 id="rcabeam.ensemble.ensemble_pd_from_channels(iq_storage)" class="doc doc-heading doc-heading-parameter">              <b><code>iq_storage</code></b>
+<a href="#rcabeam.ensemble.ensemble_pd_from_channels(iq_storage)" class="headerlink" title="Permanent link">&para;</a></h4>              (<code><span title="rcabeam.ensemble.IQStorage">IQStorage</span></code>, default:
+                  <code>&#39;float32&#39;</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>Precision of the channel samples on the GPU. <code>float16</code> halves their memory
+but rounds them and needs components within +/-65504; OPW only. Arithmetic
+stays float32.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h4 id="rcabeam.ensemble.ensemble_pd_from_channels(interpolation)" class="doc doc-heading doc-heading-parameter">              <b><code>interpolation</code></b>
+<a href="#rcabeam.ensemble.ensemble_pd_from_channels(interpolation)" class="headerlink" title="Permanent link">&para;</a></h4>              (<code><span title="rcabeam.sim.Interpolation">Interpolation</span></code>, default:
+                  <code>&#39;linear&#39;</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>Fast-time interpolation: <code>nearest</code>, <code>linear</code> or <code>cubic</code> (Catmull-Rom).
+<code>dmas_hybrid</code> only supports <code>linear</code>.</p>
+          </div>
+        </li>
+    </ul>
+
+
+<p><span class="doc-section-title">Returns:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+              <code><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.ndarray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray">ndarray</a></code>
+          –
+          <div class="doc-md-description">
+            <p>Real <code>(nx, nz, ny)</code> volume. OPW/RC-FMAS use mean squared magnitude;
+XDoppler uses magnitude of the mean complex cross-product; St-SW
+weights XDoppler with ensemble correlations. DMAS uses the mean
+real DMAS-CCF-ACF response, not squared IQ power.</p>
+          </div>
+        </li>
+    </ul>
+
+
+<p><span class="doc-section-title">Raises:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+              <code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError">ValueError</a></code>
+            –
+          <div class="doc-md-description">
+            <p>Input dimensions or geometry are invalid.</p>
+          </div>
+        </li>
+    </ul>
+
+
+<details class="note" open>
+  <summary>Notes</summary>
+  <p>No clutter filter is applied. To filter, get the IQ from <code>beamform_ensemble</code>
+(OPW) or both apertures from <code>beamform_apertures</code> (XDoppler), filter it, then
+reduce it.</p>
+</details>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="rcabeam.ensemble.beamform_ensemble" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">beamform_ensemble</span>
+
+
+<a href="#rcabeam.ensemble.beamform_ensemble" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">beamform_ensemble</span><span class="p">(</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    <span class="n"><a class="autorefs autorefs-internal" title="&lt;b&gt;&lt;code&gt;rc&lt;/code&gt;&lt;/b&gt; (&lt;code&gt;rcabeam.ensemble.beamform_ensemble(rc)&lt;/code&gt;)" href="./#rcabeam.ensemble.beamform_ensemble(rc)">rc</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.complex64&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.complex64">complex64</a></span><span class="p">],</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    <span class="n"><a class="autorefs autorefs-internal" title="&lt;b&gt;&lt;code&gt;cr&lt;/code&gt;&lt;/b&gt; (&lt;code&gt;rcabeam.ensemble.beamform_ensemble(cr)&lt;/code&gt;)" href="./#rcabeam.ensemble.beamform_ensemble(cr)">cr</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.complex64&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.complex64">complex64</a></span><span class="p">],</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    <span class="n"><a class="autorefs autorefs-internal" title="&lt;b&gt;&lt;code&gt;angles&lt;/code&gt;&lt;/b&gt; (&lt;code&gt;rcabeam.ensemble.beamform_ensemble(angles)&lt;/code&gt;)" href="./#rcabeam.ensemble.beamform_ensemble(angles)">angles</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.floating&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.floating">floating</a></span><span class="p">],</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    <span class="n"><a class="autorefs autorefs-internal" title="&lt;b&gt;&lt;code&gt;t_start&lt;/code&gt;&lt;/b&gt; (&lt;code&gt;rcabeam.ensemble.beamform_ensemble(t_start)&lt;/code&gt;)" href="./#rcabeam.ensemble.beamform_ensemble(t_start)">t_start</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#float">float</a></span> <span class="o">|</span> <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.floating&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.floating">floating</a></span><span class="p">],</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    <span class="n"><a class="autorefs autorefs-internal" title="&lt;b&gt;&lt;code&gt;grid&lt;/code&gt;&lt;/b&gt; (&lt;code&gt;rcabeam.ensemble.beamform_ensemble(grid)&lt;/code&gt;)" href="./#rcabeam.ensemble.beamform_ensemble(grid)">grid</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple">tuple</a></span><span class="p">[</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>        <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.floating&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.floating">floating</a></span><span class="p">],</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>        <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.floating&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.floating">floating</a></span><span class="p">],</span>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>        <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.floating&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.floating">floating</a></span><span class="p">],</span>
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>    <span class="p">],</span>
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>    <span class="n"><a class="autorefs autorefs-internal" title="&lt;b&gt;&lt;code&gt;geom&lt;/code&gt;&lt;/b&gt; (&lt;code&gt;rcabeam.ensemble.beamform_ensemble(geom)&lt;/code&gt;)" href="./#rcabeam.ensemble.beamform_ensemble(geom)">geom</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;RCAGeometry&lt;/span&gt;
+
+
+  &lt;span class=&quot;doc doc-labels&quot;&gt;
+      &lt;small class=&quot;doc doc-label doc-label-dataclass&quot;&gt;&lt;code&gt;dataclass&lt;/code&gt;&lt;/small&gt;
+  &lt;/span&gt; (&lt;code&gt;rcabeam.sim.RCAGeometry&lt;/code&gt;)" href="../sim/#rcabeam.sim.RCAGeometry">RCAGeometry</a></span><span class="p">,</span>
+</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>    <span class="o">*</span><span class="p">,</span>
+</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>    <span class="n"><a class="autorefs autorefs-internal" title="&lt;b&gt;&lt;code&gt;method&lt;/code&gt;&lt;/b&gt; (&lt;code&gt;rcabeam.ensemble.beamform_ensemble(method)&lt;/code&gt;)" href="./#rcabeam.ensemble.beamform_ensemble(method)">method</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;typing.Literal&lt;/code&gt;" href="https://docs.python.org/3/library/typing.html#typing.Literal">Literal</a></span><span class="p">[</span><span class="s2">"opw"</span><span class="p">,</span> <span class="s2">"xdoppler"</span><span class="p">,</span> <span class="s2">"rc_fmas"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"opw"</span><span class="p">,</span>
+</span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>    <span class="n"><a class="autorefs autorefs-internal" title="&lt;b&gt;&lt;code&gt;timings&lt;/code&gt;&lt;/b&gt; (&lt;code&gt;rcabeam.ensemble.beamform_ensemble(timings)&lt;/code&gt;)" href="./#rcabeam.ensemble.beamform_ensemble(timings)">timings</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;EnsembleTiming&lt;/span&gt; (&lt;code&gt;rcabeam.ensemble.EnsembleTiming&lt;/code&gt;)" href="./#rcabeam.ensemble.EnsembleTiming">EnsembleTiming</a></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>    <span class="n"><a class="autorefs autorefs-internal" title="&lt;b&gt;&lt;code&gt;iq_storage&lt;/code&gt;&lt;/b&gt; (&lt;code&gt;rcabeam.ensemble.beamform_ensemble(iq_storage)&lt;/code&gt;)" href="./#rcabeam.ensemble.beamform_ensemble(iq_storage)">iq_storage</a></span><span class="p">:</span> <span class="n"><span title="rcabeam.ensemble.IQStorage">IQStorage</span></span> <span class="o">=</span> <span class="s2">"float32"</span><span class="p">,</span>
+</span><span id="__span-0-16"><a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>    <span class="n"><a class="autorefs autorefs-internal" title="&lt;b&gt;&lt;code&gt;interpolation&lt;/code&gt;&lt;/b&gt; (&lt;code&gt;rcabeam.ensemble.beamform_ensemble(interpolation)&lt;/code&gt;)" href="./#rcabeam.ensemble.beamform_ensemble(interpolation)">interpolation</a></span><span class="p">:</span> <span class="n"><span title="rcabeam.sim.Interpolation">Interpolation</span></span> <span class="o">=</span> <span class="s2">"linear"</span><span class="p">,</span>
+</span><span id="__span-0-17"><a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.complex64&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.complex64">complex64</a></span><span class="p">]</span>
+</span></code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Beamform a channel ensemble into one complex volume per frame.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+<h4 id="rcabeam.ensemble.beamform_ensemble(rc)" class="doc doc-heading doc-heading-parameter">              <b><code>rc</code></b>
+<a href="#rcabeam.ensemble.beamform_ensemble(rc)" class="headerlink" title="Permanent link">&para;</a></h4>              (<code><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a>[<a class="autorefs autorefs-external" title="&lt;code&gt;numpy.complex64&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.complex64">complex64</a>]</code>)
+          –
+          <div class="doc-md-description">
+            <p>Channel IQ, <code>(samples, channels, angles, frames)</code>.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h4 id="rcabeam.ensemble.beamform_ensemble(cr)" class="doc doc-heading doc-heading-parameter">              <b><code>cr</code></b>
+<a href="#rcabeam.ensemble.beamform_ensemble(cr)" class="headerlink" title="Permanent link">&para;</a></h4>              (<code><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a>[<a class="autorefs autorefs-external" title="&lt;code&gt;numpy.complex64&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.complex64">complex64</a>]</code>)
+          –
+          <div class="doc-md-description">
+            <p>Channel IQ, <code>(samples, channels, angles, frames)</code>.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h4 id="rcabeam.ensemble.beamform_ensemble(angles)" class="doc doc-heading doc-heading-parameter">              <b><code>angles</code></b>
+<a href="#rcabeam.ensemble.beamform_ensemble(angles)" class="headerlink" title="Permanent link">&para;</a></h4>              (<code><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a>[<a class="autorefs autorefs-external" title="&lt;code&gt;numpy.floating&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.floating">floating</a>]</code>)
+          –
+          <div class="doc-md-description">
+            <p>Shared RC/CR steering angles in radians.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h4 id="rcabeam.ensemble.beamform_ensemble(t_start)" class="doc doc-heading doc-heading-parameter">              <b><code>t_start</code></b>
+<a href="#rcabeam.ensemble.beamform_ensemble(t_start)" class="headerlink" title="Permanent link">&para;</a></h4>              (<code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#float">float</a> | <a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a>[<a class="autorefs autorefs-external" title="&lt;code&gt;numpy.floating&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.floating">floating</a>]</code>)
+          –
+          <div class="doc-md-description">
+            <p>Shared scalar or per-angle first sample time in seconds.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h4 id="rcabeam.ensemble.beamform_ensemble(grid)" class="doc doc-heading doc-heading-parameter">              <b><code>grid</code></b>
+<a href="#rcabeam.ensemble.beamform_ensemble(grid)" class="headerlink" title="Permanent link">&para;</a></h4>              (<code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple">tuple</a>[<a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a>[<a class="autorefs autorefs-external" title="&lt;code&gt;numpy.floating&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.floating">floating</a>], <a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a>[<a class="autorefs autorefs-external" title="&lt;code&gt;numpy.floating&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.floating">floating</a>], <a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a>[<a class="autorefs autorefs-external" title="&lt;code&gt;numpy.floating&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.floating">floating</a>]]</code>)
+          –
+          <div class="doc-md-description">
+            <p>Coordinate vectors <code>(x, z, y)</code> in meters.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h4 id="rcabeam.ensemble.beamform_ensemble(geom)" class="doc doc-heading doc-heading-parameter">              <b><code>geom</code></b>
+<a href="#rcabeam.ensemble.beamform_ensemble(geom)" class="headerlink" title="Permanent link">&para;</a></h4>              (<code><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;RCAGeometry&lt;/span&gt;
+
+
+  &lt;span class=&quot;doc doc-labels&quot;&gt;
+      &lt;small class=&quot;doc doc-label doc-label-dataclass&quot;&gt;&lt;code&gt;dataclass&lt;/code&gt;&lt;/small&gt;
+  &lt;/span&gt; (&lt;code&gt;rcabeam.sim.RCAGeometry&lt;/code&gt;)" href="../sim/#rcabeam.sim.RCAGeometry">RCAGeometry</a></code>)
+          –
+          <div class="doc-md-description">
+            <p>Geometry and demodulation parameters.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h4 id="rcabeam.ensemble.beamform_ensemble(method)" class="doc doc-heading doc-heading-parameter">              <b><code>method</code></b>
+<a href="#rcabeam.ensemble.beamform_ensemble(method)" class="headerlink" title="Permanent link">&para;</a></h4>              (<code><a class="autorefs autorefs-external" title="&lt;code&gt;typing.Literal&lt;/code&gt;" href="https://docs.python.org/3/library/typing.html#typing.Literal">Literal</a>[&#39;opw&#39;, &#39;xdoppler&#39;, &#39;rc_fmas&#39;]</code>, default:
+                  <code>&#39;opw&#39;</code>
+)
+          –
+          <div class="doc-md-description">
+            <p><code>opw</code> returns linear IQ; <code>xdoppler</code> the RC x conj(CR) product and <code>rc_fmas</code>
+the RC-FMAS signal, both nonlinear.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h4 id="rcabeam.ensemble.beamform_ensemble(timings)" class="doc doc-heading doc-heading-parameter">              <b><code>timings</code></b>
+<a href="#rcabeam.ensemble.beamform_ensemble(timings)" class="headerlink" title="Permanent link">&para;</a></h4>              (<code><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;EnsembleTiming&lt;/span&gt; (&lt;code&gt;rcabeam.ensemble.EnsembleTiming&lt;/code&gt;)" href="./#rcabeam.ensemble.EnsembleTiming">EnsembleTiming</a> | None</code>, default:
+                  <code>None</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>As in <code>ensemble_pd_from_channels</code>.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h4 id="rcabeam.ensemble.beamform_ensemble(iq_storage)" class="doc doc-heading doc-heading-parameter">              <b><code>iq_storage</code></b>
+<a href="#rcabeam.ensemble.beamform_ensemble(iq_storage)" class="headerlink" title="Permanent link">&para;</a></h4>              (<code><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;EnsembleTiming&lt;/span&gt; (&lt;code&gt;rcabeam.ensemble.EnsembleTiming&lt;/code&gt;)" href="./#rcabeam.ensemble.EnsembleTiming">EnsembleTiming</a> | None</code>, default:
+                  <code>None</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>As in <code>ensemble_pd_from_channels</code>.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h4 id="rcabeam.ensemble.beamform_ensemble(interpolation)" class="doc doc-heading doc-heading-parameter">              <b><code>interpolation</code></b>
+<a href="#rcabeam.ensemble.beamform_ensemble(interpolation)" class="headerlink" title="Permanent link">&para;</a></h4>              (<code><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;EnsembleTiming&lt;/span&gt; (&lt;code&gt;rcabeam.ensemble.EnsembleTiming&lt;/code&gt;)" href="./#rcabeam.ensemble.EnsembleTiming">EnsembleTiming</a> | None</code>, default:
+                  <code>None</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>As in <code>ensemble_pd_from_channels</code>.</p>
+          </div>
+        </li>
+    </ul>
+
+
+<p><span class="doc-section-title">Returns:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+              <code><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.ndarray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray">ndarray</a></code>
+          –
+          <div class="doc-md-description">
+            <p>Complex64 <code>(nx, nz, ny, frames)</code> reconstruction, without clutter filtering.</p>
+          </div>
+        </li>
+    </ul>
+
+
+<p><span class="doc-section-title">Raises:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+              <code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError">ValueError</a></code>
+            –
+          <div class="doc-md-description">
+            <p>Invalid input or a method without a complex signal output is requested.</p>
+          </div>
+        </li>
+    </ul>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="rcabeam.ensemble.beamform_apertures" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">beamform_apertures</span>
+
+
+<a href="#rcabeam.ensemble.beamform_apertures" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">beamform_apertures</span><span class="p">(</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    <span class="n"><a class="autorefs autorefs-internal" title="&lt;b&gt;&lt;code&gt;rc&lt;/code&gt;&lt;/b&gt; (&lt;code&gt;rcabeam.ensemble.beamform_apertures(rc)&lt;/code&gt;)" href="./#rcabeam.ensemble.beamform_apertures(rc)">rc</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.complex64&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.complex64">complex64</a></span><span class="p">],</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    <span class="n"><a class="autorefs autorefs-internal" title="&lt;b&gt;&lt;code&gt;cr&lt;/code&gt;&lt;/b&gt; (&lt;code&gt;rcabeam.ensemble.beamform_apertures(cr)&lt;/code&gt;)" href="./#rcabeam.ensemble.beamform_apertures(cr)">cr</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.complex64&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.complex64">complex64</a></span><span class="p">],</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    <span class="n"><a class="autorefs autorefs-internal" title="&lt;b&gt;&lt;code&gt;angles&lt;/code&gt;&lt;/b&gt; (&lt;code&gt;rcabeam.ensemble.beamform_apertures(angles)&lt;/code&gt;)" href="./#rcabeam.ensemble.beamform_apertures(angles)">angles</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.floating&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.floating">floating</a></span><span class="p">],</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    <span class="n"><a class="autorefs autorefs-internal" title="&lt;b&gt;&lt;code&gt;t_start&lt;/code&gt;&lt;/b&gt; (&lt;code&gt;rcabeam.ensemble.beamform_apertures(t_start)&lt;/code&gt;)" href="./#rcabeam.ensemble.beamform_apertures(t_start)">t_start</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#float">float</a></span> <span class="o">|</span> <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.floating&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.floating">floating</a></span><span class="p">],</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    <span class="n"><a class="autorefs autorefs-internal" title="&lt;b&gt;&lt;code&gt;grid&lt;/code&gt;&lt;/b&gt; (&lt;code&gt;rcabeam.ensemble.beamform_apertures(grid)&lt;/code&gt;)" href="./#rcabeam.ensemble.beamform_apertures(grid)">grid</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple">tuple</a></span><span class="p">[</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>        <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.floating&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.floating">floating</a></span><span class="p">],</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>        <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.floating&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.floating">floating</a></span><span class="p">],</span>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>        <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.floating&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.floating">floating</a></span><span class="p">],</span>
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>    <span class="p">],</span>
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>    <span class="n"><a class="autorefs autorefs-internal" title="&lt;b&gt;&lt;code&gt;geom&lt;/code&gt;&lt;/b&gt; (&lt;code&gt;rcabeam.ensemble.beamform_apertures(geom)&lt;/code&gt;)" href="./#rcabeam.ensemble.beamform_apertures(geom)">geom</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;RCAGeometry&lt;/span&gt;
+
+
+  &lt;span class=&quot;doc doc-labels&quot;&gt;
+      &lt;small class=&quot;doc doc-label doc-label-dataclass&quot;&gt;&lt;code&gt;dataclass&lt;/code&gt;&lt;/small&gt;
+  &lt;/span&gt; (&lt;code&gt;rcabeam.sim.RCAGeometry&lt;/code&gt;)" href="../sim/#rcabeam.sim.RCAGeometry">RCAGeometry</a></span><span class="p">,</span>
+</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>    <span class="o">*</span><span class="p">,</span>
+</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>    <span class="n"><a class="autorefs autorefs-internal" title="&lt;b&gt;&lt;code&gt;method&lt;/code&gt;&lt;/b&gt; (&lt;code&gt;rcabeam.ensemble.beamform_apertures(method)&lt;/code&gt;)" href="./#rcabeam.ensemble.beamform_apertures(method)">method</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;typing.Literal&lt;/code&gt;" href="https://docs.python.org/3/library/typing.html#typing.Literal">Literal</a></span><span class="p">[</span><span class="s2">"opw"</span><span class="p">,</span> <span class="s2">"rc_fmas"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"opw"</span><span class="p">,</span>
+</span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>    <span class="n"><a class="autorefs autorefs-internal" title="&lt;b&gt;&lt;code&gt;interpolation&lt;/code&gt;&lt;/b&gt; (&lt;code&gt;rcabeam.ensemble.beamform_apertures(interpolation)&lt;/code&gt;)" href="./#rcabeam.ensemble.beamform_apertures(interpolation)">interpolation</a></span><span class="p">:</span> <span class="n"><span title="rcabeam.sim.Interpolation">Interpolation</span></span> <span class="o">=</span> <span class="s2">"linear"</span><span class="p">,</span>
+</span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple">tuple</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.complex64&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.complex64">complex64</a></span><span class="p">],</span> <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.complex64&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.complex64">complex64</a></span><span class="p">]]</span>
+</span></code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Return separately compounded RC and CR IQ, each shaped (nx, nz, ny, frames).</p>
+<p>Filter the linear ensembles before computing abs(mean(rc_filtered * conj(cr_filtered), axis=-1)).</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+<h4 id="rcabeam.ensemble.beamform_apertures(rc)" class="doc doc-heading doc-heading-parameter">              <b><code>rc</code></b>
+<a href="#rcabeam.ensemble.beamform_apertures(rc)" class="headerlink" title="Permanent link">&para;</a></h4>              (<code><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a>[<a class="autorefs autorefs-external" title="&lt;code&gt;numpy.complex64&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.complex64">complex64</a>]</code>)
+          –
+          <div class="doc-md-description">
+            <p>Channel IQ ensembles, as in <code>beamform_ensemble</code>.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h4 id="rcabeam.ensemble.beamform_apertures(cr)" class="doc doc-heading doc-heading-parameter">              <b><code>cr</code></b>
+<a href="#rcabeam.ensemble.beamform_apertures(cr)" class="headerlink" title="Permanent link">&para;</a></h4>              (<code><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a>[<a class="autorefs autorefs-external" title="&lt;code&gt;numpy.complex64&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.complex64">complex64</a>]</code>)
+          –
+          <div class="doc-md-description">
+            <p>Channel IQ ensembles, as in <code>beamform_ensemble</code>.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h4 id="rcabeam.ensemble.beamform_apertures(angles)" class="doc doc-heading doc-heading-parameter">              <b><code>angles</code></b>
+<a href="#rcabeam.ensemble.beamform_apertures(angles)" class="headerlink" title="Permanent link">&para;</a></h4>              (<code><a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a>[<a class="autorefs autorefs-external" title="&lt;code&gt;numpy.floating&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.floating">floating</a>]</code>)
+          –
+          <div class="doc-md-description">
+            <p>Plane-wave steering angles in radians.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h4 id="rcabeam.ensemble.beamform_apertures(t_start)" class="doc doc-heading doc-heading-parameter">              <b><code>t_start</code></b>
+<a href="#rcabeam.ensemble.beamform_apertures(t_start)" class="headerlink" title="Permanent link">&para;</a></h4>              (<code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#float">float</a> | <a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a>[<a class="autorefs autorefs-external" title="&lt;code&gt;numpy.floating&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.floating">floating</a>]</code>)
+          –
+          <div class="doc-md-description">
+            <p>First sample time in seconds, scalar or one value per angle.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h4 id="rcabeam.ensemble.beamform_apertures(grid)" class="doc doc-heading doc-heading-parameter">              <b><code>grid</code></b>
+<a href="#rcabeam.ensemble.beamform_apertures(grid)" class="headerlink" title="Permanent link">&para;</a></h4>              (<code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple">tuple</a>[<a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a>[<a class="autorefs autorefs-external" title="&lt;code&gt;numpy.floating&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.floating">floating</a>], <a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a>[<a class="autorefs autorefs-external" title="&lt;code&gt;numpy.floating&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.floating">floating</a>], <a class="autorefs autorefs-external" title="&lt;code&gt;numpy.typing.NDArray&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/typing.html#numpy.typing.NDArray">NDArray</a>[<a class="autorefs autorefs-external" title="&lt;code&gt;numpy.floating&lt;/code&gt;" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.floating">floating</a>]]</code>)
+          –
+          <div class="doc-md-description">
+            <p>Coordinate vectors <code>(x, z, y)</code> in meters.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h4 id="rcabeam.ensemble.beamform_apertures(geom)" class="doc doc-heading doc-heading-parameter">              <b><code>geom</code></b>
+<a href="#rcabeam.ensemble.beamform_apertures(geom)" class="headerlink" title="Permanent link">&para;</a></h4>              (<code><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;RCAGeometry&lt;/span&gt;
+
+
+  &lt;span class=&quot;doc doc-labels&quot;&gt;
+      &lt;small class=&quot;doc doc-label doc-label-dataclass&quot;&gt;&lt;code&gt;dataclass&lt;/code&gt;&lt;/small&gt;
+  &lt;/span&gt; (&lt;code&gt;rcabeam.sim.RCAGeometry&lt;/code&gt;)" href="../sim/#rcabeam.sim.RCAGeometry">RCAGeometry</a></code>)
+          –
+          <div class="doc-md-description">
+            <p>RCA geometry.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h4 id="rcabeam.ensemble.beamform_apertures(method)" class="doc doc-heading doc-heading-parameter">              <b><code>method</code></b>
+<a href="#rcabeam.ensemble.beamform_apertures(method)" class="headerlink" title="Permanent link">&para;</a></h4>              (<code><a class="autorefs autorefs-external" title="&lt;code&gt;typing.Literal&lt;/code&gt;" href="https://docs.python.org/3/library/typing.html#typing.Literal">Literal</a>[&#39;opw&#39;, &#39;rc_fmas&#39;]</code>, default:
+                  <code>&#39;opw&#39;</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>How each aperture compounds its angles: the linear sum of <code>opw</code>, or <code>rc_fmas</code>, which takes the signed square
+root of each angle's channel sum first (it keeps the phase, so the apertures still carry the Doppler shift).</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h4 id="rcabeam.ensemble.beamform_apertures(interpolation)" class="doc doc-heading doc-heading-parameter">              <b><code>interpolation</code></b>
+<a href="#rcabeam.ensemble.beamform_apertures(interpolation)" class="headerlink" title="Permanent link">&para;</a></h4>              (<code><span title="rcabeam.sim.Interpolation">Interpolation</span></code>, default:
+                  <code>&#39;linear&#39;</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>Fast-time interpolation, as in <code>beamform_ensemble</code>.</p>
+          </div>
+        </li>
+    </ul>
+
+
+<p><span class="doc-section-title">Returns:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+              <code>(rc_iq, cr_iq)</code>
+          –
+          <div class="doc-md-description">
+            <p>Compounded RC and CR IQ, each shaped <code>(nx, nz, ny, frames)</code>.</p>
+          </div>
+        </li>
+    </ul>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright © 2026 The rcabeam developers
+    </div>
+  
+  
+    Made with
+    <a href="https://zensical.org/" target="_blank" rel="noopener">
+      Zensical
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/confusius-tools/rcabeam" target="_blank" rel="noopener" title="rcabeam on GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+      
+<div class="md-progress" data-md-component="progress" role="progressbar" aria-label="Loading"></div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["navigation.tabs","navigation.sections","navigation.expand","navigation.path","navigation.indexes","navigation.instant","navigation.instant.prefetch","navigation.instant.progress","navigation.tracking","toc.follow","search.highlight","content.code.copy","content.code.annotate","content.tooltips","content.footnote.tooltips","content.action.copy"],"redirect":null,"search":"../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":{"alias":true,"default":"latest","provider":"mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.ef37db6d.min.js"></script>
+      
+      
+    
+  </body>
+</html>
