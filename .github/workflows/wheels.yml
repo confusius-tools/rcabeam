@@ -1,0 +1,78 @@
+name: Wheels
+
+# Builds the abi3 Linux wheel in a manylinux image with the CUDA toolkit, as mach-beamform
+# does (https://github.com/Forest-Neurotech/mach/blob/main/.github/workflows/wheels.yml),
+# and checks that it installs and imports on every supported Python. Runs when the
+# compiled code or its build changes, and from the publish workflow.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "**.cu"
+      - "**.cpp"
+      - "**.h"
+      - "CMakeLists.txt"
+      - "pyproject.toml"
+      - ".github/workflows/wheels.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "**.cu"
+      - "**.cpp"
+      - "**.h"
+      - "CMakeLists.txt"
+      - "pyproject.toml"
+      - ".github/workflows/wheels.yml"
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # cibuildwheel settings, including the CUDA image and architectures, are in pyproject.toml.
+      - name: Build wheel
+        uses: pypa/cibuildwheel@v3.3
+
+      - name: Upload wheel
+        uses: actions/upload-artifact@v7
+        with:
+          name: dist-wheels
+          path: wheelhouse/*.whl
+          if-no-files-found: error
+
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13", "3.14"]
+    steps:
+      - name: Install uv
+        uses: astral-sh/setup-uv@v8.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+          ignore-empty-workdir: true
+          enable-cache: false
+
+      - name: Download wheel
+        uses: actions/download-artifact@v8
+        with:
+          name: dist-wheels
+          path: wheelhouse
+
+      # There is no GPU or driver here: this checks that the extension loads with only the
+      # system libraries, which the static CUDA runtime allows.
+      - name: Install and import
+        run: |
+          uv venv
+          uv pip install wheelhouse/*.whl
+          .venv/bin/python -c "import rcabeam, rcabeam._cuda_impl; print(rcabeam._cuda_impl.__file__)"

@@ -1,8 +1,12 @@
 name: Docs
 
+# Versioned docs on the `gh-pages` branch, served at confusius.tools/rcabeam
+# because the organization site (confusius-tools.github.io) owns that domain.
+# `main` deploys `dev`; `v*` tags deploy the version and move `latest` to it.
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -10,43 +14,80 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: docs-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v7
+        uses: astral-sh/setup-uv@v8.1.0
+        with:
+          python-version: "3.14"
 
       # The project is not built (that needs nvcc): mkdocstrings reads the sources statically.
       - name: Install dependencies
-        run: uv sync --locked --no-install-project --only-group docs
+        run: uv sync --locked --no-install-project --group docs
 
-      - name: Build
+      - name: Build documentation
         run: uv run --no-sync zensical build --strict
 
-      - name: Upload Pages artifact
-        if: github.event_name != 'pull_request'
-        uses: actions/upload-pages-artifact@v4
-        with:
-          path: site
-
   deploy:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    # Every deploy pushes to `gh-pages`: queue them and never cancel one halfway.
+    concurrency:
+      group: docs-publish
+      queue: max
+      cancel-in-progress: false
     permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      contents: write
     steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      # Credentials stay configured so that mike and the deduplication step can push.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v8.1.0
+        with:
+          python-version: "3.14"
+          # A deploy must not restore a cache that another run could have written.
+          enable-cache: false
+
+      # The project is not built (that needs nvcc): mkdocstrings reads the sources statically.
+      - name: Install dependencies
+        run: uv sync --locked --no-install-project --group docs
+
+      - name: Configure Git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          # mike commits to the local `gh-pages`; start from the published one.
+          if git ls-remote --exit-code --heads origin gh-pages > /dev/null; then
+            git fetch origin gh-pages:gh-pages
+          fi
+
+      - name: Deploy dev docs
+        if: github.ref == 'refs/heads/main'
+        run: uv run --no-sync mike deploy --config-file zensical.toml --branch gh-pages --update-aliases dev
+
+      - name: Deploy release docs
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          VERSION="${GITHUB_REF#refs/tags/v}"
+          uv run --no-sync mike deploy --config-file zensical.toml --branch gh-pages --update-aliases "$VERSION" latest
+          uv run --no-sync mike set-default --config-file zensical.toml --branch gh-pages latest
+
+      - name: Deduplicate published assets and push
+        run: |
+          git worktree add /tmp/gh-pages gh-pages
+          python tools/deduplicate_docs_assets.py /tmp/gh-pages
+          git -C /tmp/gh-pages add -A
+          if ! git -C /tmp/gh-pages diff --cached --quiet; then
+            git -C /tmp/gh-pages commit -m "chore: deduplicate documentation assets"
+          fi
+          git -C /tmp/gh-pages push origin gh-pages

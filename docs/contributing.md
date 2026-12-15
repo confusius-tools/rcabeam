@@ -76,13 +76,13 @@ just pre-commit
 Changes to the kernels should not slow them down or make them less accurate. Run
 `just bench --output before.json` before and `just bench --output after.json` after
 your change, compare them with `just bench --compare before.json after.json`, and
-run the relevant [validation](https://github.com/sdiebolt/rcabeam/tree/main/validation) scripts.
+run the relevant [validation](https://github.com/confusius-tools/rcabeam/tree/main/validation) scripts.
 
 ### Documentation
 
-Documentation is built and checked on GitHub Actions for every pull request, and pushes
-to `main` deploy it to GitHub Pages. The build reads the sources without compiling the
-CUDA extension.
+Documentation is built and checked on GitHub Actions for every pull request. Pushes to
+`main` deploy the `dev` documentation, and release tags deploy the released version as
+`latest`. The build reads the sources without compiling the CUDA extension.
 
 To build and serve the docs locally:
 

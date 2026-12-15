@@ -4,19 +4,23 @@ icon: lucide/download
 
 # Installation
 
-rcabeam needs Python 3.12 to 3.14 and [uv](https://docs.astral.sh/uv/). It is not on PyPI; install it from a clone of
-the repository.
-
-## With a GPU
-
-The CUDA extension is built at install time, so the CUDA toolkit (`nvcc`) must be on the path.
+## From PyPI
 
 ```bash
-git clone https://github.com/sdiebolt/rcabeam
-cd rcabeam
-uv sync --locked --extra gpu --group dev
-uv run --no-sync pytest -q
+uv add rcabeam
 ```
+
+Or with pip:
+
+```bash
+pip install rcabeam
+```
+
+Wheels are built for Linux x86_64 and Python 3.12 to 3.14. They contain the compiled CUDA
+kernels, so no CUDA toolkit is needed, but they require:
+
+- an NVIDIA GPU of compute capability 7.5 (Turing) or higher;
+- an NVIDIA driver that supports CUDA 13 (R580 or newer).
 
 Optional extras:
 
@@ -27,18 +31,37 @@ Optional extras:
 :   napari, for the interactive viewer in `examples/visualize.py`.
 
 `matrix`
-:   CuPy and [mach-beamform](https://pypi.org/project/mach-beamform/), to compare against a fully sampled matrix
-    probe in the viewer.
+:   CuPy and [mach-beamform](https://pypi.org/project/mach-beamform/), to compare against a
+    fully sampled matrix probe in the viewer.
+
+For example, `uv add 'rcabeam[gpu]'`.
+
+## From Source
+
+Building from source compiles the CUDA kernels for the GPU of the build machine, so the
+CUDA toolkit (`nvcc`) must be on the path. Set `CUDAARCHS` (e.g. `CUDAARCHS="86;89"`) to
+build for other GPUs.
+
+```bash
+git clone https://github.com/confusius-tools/rcabeam
+cd rcabeam
+uv sync --locked --extra gpu --group dev
+uv run --no-sync pytest
+```
+
+The `dev` group provides the build tools: the project is built without isolation, so that
+recompiling after an edit is fast.
 
 ## Without a GPU
 
-The NumPy references (per-angle compounding, DMAS-CCF-ACF, clutter filters, velocity and BTI) run without CUDA. Skip
-building the project and put `src` on the path:
+The NumPy references (per-angle compounding, DMAS-CCF-ACF, clutter filters, velocity and
+BTI) run without CUDA. From a clone, skip building the project and put `src` on the path:
 
 ```bash
 uv sync --locked --no-install-project --group dev
-PYTHONPATH=src uv run --no-sync python -m pytest -q
+PYTHONPATH=src uv run --no-sync pytest
 ```
 
-Tests that need the extension are skipped. `ensemble_pd_from_channels`, `beamform_ensemble` and `beamform_apertures`
-need the extension; `delay_rca_channels` and `delay_rca_channel_data` fall back to NumPy.
+Tests that need the extension are skipped. `ensemble_pd_from_channels`,
+`beamform_ensemble` and `beamform_apertures` need the extension; `delay_rca_channels` and
+`delay_rca_channel_data` fall back to NumPy.

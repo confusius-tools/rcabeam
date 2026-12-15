@@ -11,7 +11,7 @@ authors:
     family-names: Leroy
     affiliation: "Department of Electrical Engineering, École Polytechnique Fédérale de Lausanne"
     orcid: "https://orcid.org/0009-0009-7215-6796"
-repository-code: "https://github.com/sdiebolt/rcabeam"
+repository-code: "https://github.com/confusius-tools/rcabeam"
 abstract: >-
   Experimental row-column-array ultrasound beamforming software with Python
   bindings, CUDA kernels and NumPy reference implementations.

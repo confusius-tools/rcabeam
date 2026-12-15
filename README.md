@@ -1,6 +1,6 @@
 [![PyPI version](https://img.shields.io/pypi/v/rcabeam?style=flat-square&color=d93a54&label=PyPI)](https://pypi.org/project/rcabeam/)
 [![Python versions](https://img.shields.io/pypi/pyversions/rcabeam?style=flat-square&color=0099e5&logo=python&logoColor=white)](https://pypi.org/project/rcabeam/)
-[![License](https://img.shields.io/github/license/sdiebolt/rcabeam?style=flat-square&color=3ad9a4)](https://github.com/sdiebolt/rcabeam/blob/main/LICENSE)
+[![License](https://img.shields.io/github/license/confusius-tools/rcabeam?style=flat-square&color=3ad9a4)](https://github.com/confusius-tools/rcabeam/blob/main/LICENSE)
 [![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.24571234-8b7ff7?style=flat-square)](https://doi.org/10.5281/zenodo.24571234)
 
 # rcabeam
@@ -23,17 +23,19 @@ with Python bindings, and NumPy references for each of them.
 
 ## Installation
 
-rcabeam is not on PyPI. It needs Python 3.12 to 3.14, [uv](https://docs.astral.sh/uv/),
-and the CUDA toolkit, since the extension is built at install time:
-
 ```bash
-git clone https://github.com/sdiebolt/rcabeam
-cd rcabeam
-uv sync --locked --extra gpu --group dev  # dev provides the build tools for the extension.
+uv add rcabeam
 ```
 
-Add `--extra viewer` for the napari viewer. The NumPy references also run without CUDA;
-see the [installation guide](https://samuel.diebolt.io/rcabeam/user-guide/installation/).
+Or with pip: `pip install rcabeam`. Wheels are built for Linux x86_64 and Python 3.12 to
+3.14. They need an NVIDIA GPU of compute capability 7.5 or higher and a driver that
+supports CUDA 13 (R580 or newer), but no CUDA toolkit.
+
+Optional features are installed as extras: `gpu` for CuPy (GPU clutter filters, reusable
+GPU buffers and the hybrid DMAS), `viewer` for the napari viewer, e.g.
+`uv add 'rcabeam[gpu]'`. See the
+[installation guide](https://confusius.tools/rcabeam/latest/user-guide/installation/) to
+build from source or to use the NumPy references without a GPU.
 
 ## Quick Start
 
@@ -48,7 +50,7 @@ power = ensemble_pd_from_channels(rc, cr, angles, t_start, (x, z, y), geom, meth
 is in meters and the angles in radians. `just quickstart` runs a complete example on a
 simulated scatterer.
 
-See the [documentation](https://samuel.diebolt.io/rcabeam/) for installation options and
+See the [documentation](https://confusius.tools/rcabeam/latest) for installation options and
 the API reference.
 
 ## Citing rcabeam
@@ -62,7 +64,7 @@ cite the archived version you used:
 ## Development
 
 ```bash
-uv sync --locked --extra gpu --group dev   # Install dependencies and build the extension.
+uv sync --locked --extra gpu --group dev   # Install dependencies and build the extension (needs nvcc).
 just test                                  # Run tests.
 just pre-commit                            # Run linting, formatting, type and docstring checks.
 just docs                                  # Build the documentation.

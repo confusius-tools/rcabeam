@@ -1,13 +1,13 @@
 [project]
 site_name = "rcabeam"
 site_description = "Experimental row-column-array ultrasound beamforming in CUDA, with Python bindings and NumPy references."
-site_url = "https://samuel.diebolt.io/rcabeam/"
+site_url = "https://confusius.tools/rcabeam/"
 site_author = "The rcabeam developers"
 copyright = "Copyright © 2026 The rcabeam developers"
 docs_dir = "docs"
 site_dir = "site"
-repo_url = "https://github.com/sdiebolt/rcabeam"
-repo_name = "sdiebolt/rcabeam"
+repo_url = "https://github.com/confusius-tools/rcabeam"
+repo_name = "confusius-tools/rcabeam"
 edit_uri = "edit/main/docs/"
 extra_css = ["stylesheets/extra.css"]
 nav = [
@@ -133,5 +133,10 @@ alternate_style = true
 
 [[project.extra.social]]
 icon = "fontawesome/brands/github"
-link = "https://github.com/sdiebolt/rcabeam"
+link = "https://github.com/confusius-tools/rcabeam"
 name = "rcabeam on GitHub"
+
+[project.extra.version]
+provider = "mike"
+default = "latest"
+alias = true

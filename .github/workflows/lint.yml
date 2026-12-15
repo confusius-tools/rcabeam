@@ -6,6 +6,7 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -15,9 +16,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v7
+        uses: astral-sh/setup-uv@v8.1.0
+        with:
+          python-version: "3.14"
 
       # The project itself is not installed: building the CUDA extension needs nvcc. The dependencies are enough for
       # ty to resolve imports, and the compiled module is an allowed unresolved import.
@@ -25,7 +30,7 @@ jobs:
         run: uv sync --locked --no-install-project --extra gpu --extra matrix
 
       # The ty hook runs through `uv run`, which would build the project, so ty gets its own step below.
-      - name: Run the pre-commit hooks
+      - name: Run all pre-commit hooks
         run: uv run --no-sync prek run --all-files
         env:
           SKIP: ty
