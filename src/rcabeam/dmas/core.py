@@ -67,9 +67,9 @@ def dmas_ccf_acf_core(
     y_dmas
         Real DMAS response.
     w_ccf
-        Cross-coherence factor.
+        Channel coherence factor of the pooled RC and CR channels.
     w_acf
-        Angular coherence factor.
+        Aperture cross-coherence factor between the RC and CR per-angle volumes.
     """
     s = np.concatenate([s_rc, s_cr], axis=-1)
     st = signed_sqrt(s)
