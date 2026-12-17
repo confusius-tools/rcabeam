@@ -10,7 +10,14 @@ import numpy as np
 from numpy.typing import NDArray
 
 from rcabeam.ensemble import IQStorage, opw_voxel_order
-from rcabeam.sim import Interpolation, RCAGeometry, _check_interpolation, _fnumber_arg, _scan_coords, _starts
+from rcabeam.sim import (
+    Interpolation,
+    RCAGeometry,
+    _check_acquisition,
+    _check_interpolation,
+    _fnumber_arg,
+    _scan_coords,
+)
 
 # Voxels per tile of the geometry scratch buffer; must match `tile` in bindings/python.cpp (opw_from_packed).
 _GEOMETRY_TILE = 16384
@@ -27,6 +34,8 @@ class OpwWorkspace:
     ----------
     channel_shape
         `(samples, channels, angles, frames)` of the RC and CR inputs, samples >= 2.
+        Use an even frame count: an odd one falls back to a kernel that is about
+        three times slower, with the same result.
     angles
         Steering angles in radians.
     t_start
@@ -70,35 +79,21 @@ class OpwWorkspace:
         interpolation: Interpolation = "linear",
     ) -> None:
         """Validate and snapshot metadata, then allocate reusable device buffers."""
-        if len(channel_shape) != 4 or any(index(n) < 1 for n in channel_shape) or channel_shape[0] < 2:
-            raise ValueError("Expected nonempty (samples, channels, angles, frames), samples >=2")
+        starts = _check_acquisition(channel_shape, angles, t_start, grid, geom)
         if iq_storage not in ("float32", "float16"):
             raise ValueError("IQ storage must be float32 or float16")
         self._interpolation = _check_interpolation(interpolation)
         self._channel_shape = tuple(index(n) for n in channel_shape)
         ns, nc, na, nt = self._channel_shape
-        if any(np.ndim(v) != 1 for v in (angles, geom.x_el, geom.y_el)):
-            raise ValueError("Geometry must contain coordinate/angle vectors")
-        if len(angles) != na or len(geom.x_el) != nc or len(geom.y_el) != nc:
-            raise ValueError("Geometry must match channel/angle dimensions")
-        if len(grid) != 3 or any(np.ndim(axis) != 1 or not len(axis) for axis in grid):
-            raise ValueError("Grid axes must be nonempty coordinate vectors")
-        starts = _starts(t_start, na)
         scan = _scan_coords(grid)
         vectors = [np.asarray(v, dtype=np.float32) for v in (geom.x_el, geom.y_el, angles, starts)]
-        fn = _fnumber_arg(geom)
-        constants = np.asarray([geom.c, geom.fs, geom.f_demod, fn], dtype=np.float32)
-        if not all(np.isfinite(v).all() for v in (scan, *vectors, constants)) or min(constants[:2]) <= 0:
-            raise ValueError("Geometry must be finite with positive sound speed/sampling frequency")
-        if geom.fnumber is not None and fn <= 0:
-            raise ValueError("F-number must be positive or None")
         self._device = cp.cuda.Device().id
         self._check_context()
         self._lock = Lock()
         self._ready = False
         self._has_output = False
         self._half = iq_storage == "float16"
-        self._constants = tuple(float(v) for v in constants)
+        self._constants = (float(geom.c), float(geom.fs), float(geom.f_demod), _fnumber_arg(geom))
         self._shape = (len(grid[0]), len(grid[1]), len(grid[2]))
         nv = len(scan)
         self._inverse = None

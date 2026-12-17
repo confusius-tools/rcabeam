@@ -8,7 +8,15 @@ from typing import Literal, TypedDict
 import numpy as np
 from numpy.typing import NDArray
 
-from rcabeam.sim import Interpolation, RCAGeometry, _check_interpolation, _f32, _fnumber_arg, _scan_coords, _starts
+from rcabeam.sim import (
+    Interpolation,
+    RCAGeometry,
+    _check_acquisition,
+    _check_interpolation,
+    _f32,
+    _fnumber_arg,
+    _scan_coords,
+)
 
 Method = Literal["opw", "xdoppler", "rc_fmas", "dmas", "dmas_hybrid", "st_sw"]
 IQStorage = Literal["float32", "float16"]
@@ -69,21 +77,11 @@ def _run(
     interpolation_code = _check_interpolation(interpolation)
     if iq_storage not in ("float32", "float16") or (iq_storage == "float16" and method != "opw"):
         raise ValueError("IQ storage must be float32, or float16 for OPW only")
-    if rc.ndim != 4 or cr.shape != rc.shape or any(n == 0 for n in rc.shape) or rc.shape[0] < 2:
-        raise ValueError("RC/CR must have matching nonempty (samples, channels, angles, frames) shapes")
-    if len(angles) != rc.shape[2] or len(geom.x_el) != rc.shape[1] or len(geom.y_el) != rc.shape[1]:
-        raise ValueError("Geometry must match the channel/angle dimensions")
-    if any(np.ndim(axis) != 1 or not len(axis) or not np.isfinite(axis).all() for axis in grid):
-        raise ValueError("Grid axes must be nonempty finite coordinate vectors")
-    if not np.isfinite([geom.c, geom.fs, geom.f_demod]).all() or geom.c <= 0 or geom.fs <= 0:
-        raise ValueError("Sound speed and sampling frequency must be finite and positive")
-    if geom.fnumber is not None and (not np.isfinite(geom.fnumber) or geom.fnumber <= 0):
-        raise ValueError("F-number must be positive or None")
+    if rc.ndim != 4 or cr.shape != rc.shape:
+        raise ValueError("RC/CR must have matching (samples, channels, angles, frames) shapes")
+    starts = _check_acquisition(rc.shape, angles, t_start, grid, geom)
     if method == "st_sw" and (k < 2 or k > 4 or len(angles) < k):
         raise ValueError("St-SW requires 2 <= k <= 4 and at least k angles")
-    starts = _starts(t_start, len(angles))
-    if not all(np.isfinite(a).all() for a in (angles, starts, geom.x_el, geom.y_el)):
-        raise ValueError("Geometry and sample starts must be finite")
     from rcabeam._cuda_impl import ensemble_from_channels
 
     scan = _scan_coords(grid)
@@ -153,7 +151,9 @@ def ensemble_pd_from_channels(
     Parameters
     ----------
     rc, cr
-        Complex channel ensembles, `(samples, channels, angles, frames)`.
+        Complex channel ensembles, `(samples, channels, angles, frames)`. Use an even
+        frame count: with an odd one `opw`, `xdoppler` and `rc_fmas` fall back to a
+        kernel that is about three times slower, with the same result.
     angles
         Shared RC/CR steering angles in radians.
     t_start
@@ -241,7 +241,8 @@ def beamform_ensemble(
     Parameters
     ----------
     rc, cr
-        Channel IQ, `(samples, channels, angles, frames)`.
+        Channel IQ, `(samples, channels, angles, frames)`. An odd frame count is about
+        three times slower, as in `ensemble_pd_from_channels`.
     angles
         Shared RC/CR steering angles in radians.
     t_start

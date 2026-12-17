@@ -118,3 +118,14 @@ def test_affine_iq_on_depth_knots(random_iq, delay_reference, dmas_reference):
     np.testing.assert_allclose(
         cp.asnumpy(reconstruct([2 * v for v in device])), 2 * expected, rtol=3e-4, atol=4e-6 * expected.max()
     )
+
+
+def test_slab_size_bounds_the_thickness_not_the_sample_count():
+    pytest.importorskip("cupy")
+    from rcabeam.dmas.hybrid import _slab_size
+
+    geom = RCAGeometry(np.zeros(1), np.zeros(1), f_demod=15e6)
+    wavelength = geom.c / geom.f_demod
+    for spacing, expected in ((0.25, 16), (0.5, 16), (1, 8), (2, 4), (100, 1)):
+        assert _slab_size(4e-3 + np.arange(40) * spacing * wavelength, geom, 8, 16) == expected
+    assert _slab_size(np.array([4e-3]), geom, 8, 16) == 16

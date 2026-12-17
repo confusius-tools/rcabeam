@@ -18,7 +18,7 @@ import cupy as cp
 import numpy as np
 from numpy.typing import NDArray
 
-from rcabeam.sim import RCAGeometry, _fnumber_arg, _starts
+from rcabeam.sim import RCAGeometry, _check_acquisition
 
 SAMPLES_PER_WAVELENGTH = 4  # Baseband reference planes are smooth, so far fewer samples than RF suffice.
 
@@ -31,23 +31,13 @@ def _plane_layout(axis):
 
 def _plan(shape, angles, t_start, grid, geom):
     """Validate the acquisition and build the reference-plane layout and padded depth axis."""
-    if len(shape) != 4 or any(index(n) < 1 for n in shape) or shape[0] < 2:
-        raise ValueError("Expected nonempty (samples, channels, angles, frames), samples >=2")
+    starts = _check_acquisition(shape, angles, t_start, grid, geom)
     shape = tuple(index(n) for n in shape)
-    if len(grid) != 3 or any(np.ndim(v) != 1 or not len(v) for v in (*grid, angles, geom.x_el, geom.y_el)):
-        raise ValueError("Grid, angles and elements must be nonempty vectors")
     axes = tuple(np.array(v, dtype=np.float32, copy=True) for v in grid)
     angles = np.array(angles, dtype=np.float32, copy=True)
     elements = tuple(np.array(v, dtype=np.float32, copy=True) for v in (geom.x_el, geom.y_el))
-    if len(angles) != shape[2] or any(len(v) != shape[1] for v in elements):
-        raise ValueError("Geometry must match channel and angle dimensions")
-    starts = _starts(t_start, len(angles))
-    fn = _fnumber_arg(geom)
-    constants = np.asarray([geom.c, geom.fs, geom.f_demod, fn], dtype=np.float32)
-    if not all(np.isfinite(v).all() for v in (*axes, angles, *elements, starts, constants)):
-        raise ValueError("Geometry and sampling must be finite")
-    if min(constants[:3]) <= 0 or (geom.fnumber is not None and fn <= 0):
-        raise ValueError("Require positive c/fs/carrier/F-number")
+    if geom.f_demod <= 0:
+        raise ValueError("Require a positive demodulation frequency")
     if np.any(axes[1] <= 0) or np.any(np.abs(angles) >= np.pi / 2):
         raise ValueError("Require positive depths and steering angles strictly within +/-pi/2")
     x, z, y = axes
@@ -131,14 +121,31 @@ def _plane_geometry(shape, grid, geom, angles, t_start):
     return plan, len(knots)
 
 
+def _slab_size(z, geom, wavelengths, limit):
+    """Depth samples per slab spanning at most ``wavelengths``, between 1 and ``limit``.
+
+    A slab shares one steering correction, whose phase error grows with the distance to the slab
+    center, so the thickness is bounded rather than the sample count.
+    """
+    spacing = np.diff(z).max(initial=0.0)
+    if spacing <= 0:
+        return limit
+    return int(np.clip(round(wavelengths * geom.c / geom.f_demod / spacing), 1, limit))
+
+
 def _prepare(shape, grid, geom, angles, t_start, step, slab, mod):
-    """Precompute geometry shared by successive ensembles on this acquisition grid."""
+    """Precompute geometry shared by successive ensembles on this acquisition grid.
+
+    ``slab`` is the number of depth samples per slab; None chooses it from the depth spacing.
+    """
     x, z, y = grid
     if np.any(np.diff(z) < 0):
         raise ValueError("Hybrid depth slabs require a nondecreasing depth axis")
     ns, nc, na, _ = shape
     starts = np.broadcast_to(np.asarray(t_start, dtype=np.float64), (na,))
     plan, nk = _plane_geometry(shape, grid, geom, angles, t_start)
+    if slab is None:
+        slab = _slab_size(z, geom, HybridDmasWorkspace._SLAB_WAVELENGTHS, HybridDmasWorkspace._SLAB)
     channel, angle_plane, spline, finish = (
         mod.get_function(k) for k in ("channel_table", "angle_plane", "spline", "finish_hybrid")
     )
@@ -243,7 +250,9 @@ class HybridDmasWorkspace:
     t_start
         First sample time in seconds, scalar or one value per angle.
     grid
-        Coordinate vectors `(x, z, y)` in meters; depth must be nondecreasing.
+        Coordinate vectors `(x, z, y)` in meters; depth must be nondecreasing. Depth
+        spacing above half a wavelength gives thinner slabs, so the accuracy holds
+        but the reconstruction is slower.
     geom
         RCA geometry.
     frame_chunk
@@ -255,9 +264,11 @@ class HybridDmasWorkspace:
         `frame_chunk` is not positive, or the geometry is invalid.
     """
 
-    # Half-sample delay-table step and depth-slab size, fixed by the method.
+    # Half-sample delay-table step, and depth slabs of at most 16 samples and 8 wavelengths (16 samples
+    # at the default half-wavelength spacing).
     _STEP = 0.5
     _SLAB = 16
+    _SLAB_WAVELENGTHS = 8
 
     def __init__(
         self,
@@ -275,7 +286,7 @@ class HybridDmasWorkspace:
         self._chunk = int(frame_chunk)
         self._grid_shape = tuple(len(axis) for axis in grid)
         self._reconstruct = _prepare(
-            self._shape, grid, geom, np.asarray(angles), t_start, self._STEP, self._SLAB, _cuda_module()
+            self._shape, grid, geom, np.asarray(angles), t_start, self._STEP, None, _cuda_module()
         )
 
     def reconstruct(self, rc: cp.ndarray, cr: cp.ndarray) -> cp.ndarray:
