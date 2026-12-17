@@ -27,7 +27,8 @@ def nyquist_velocity(volume_period: float, f0: float, *, estimator: str = "kasai
     f0
         Center frequency in Hz.
     estimator
-        `kasai` (``c / (4 f0 T)``) or `xdoppler` (``c / (2 f0 T)``, as its lags span half a period).
+        `kasai` (``c / (4 f0 T)``) or `xdoppler` (``c / (2 f0 T)``, as its lags span half a period). The
+        `xdoppler` limit is only reached where the apertures are in phase; see `xdoppler_velocity`.
     c
         Speed of sound in m/s.
 
@@ -97,6 +98,11 @@ def xdoppler_velocity(
     The row-transmit (RC) and column-transmit (CR) sub-volumes are acquired half a volume period apart, so a single
     cross-correlation carries a phase offset that depends on the voxel and hides the Doppler shift. The two half-lags
     ``CR(i) RC(i)*`` and ``RC(i + 1) CR(i)*`` have opposite offsets, so adding their phases cancels it.
+
+    Each phase is wrapped to ``(-pi, pi]`` before the sum, so the offset only cancels while
+    ``|offset| + |half-lag Doppler phase| < pi``, the half-lag Doppler phase being ``2 pi f0 v T / c``. Beyond that the
+    estimate is wrong by a full wrap, ``c / (2 f0 T)``: the unambiguous velocity shrinks from the `xdoppler` Nyquist
+    limit by the factor ``1 - |offset| / pi``, and no velocity is recovered where the offset approaches ``pi``.
 
     Parameters
     ----------
