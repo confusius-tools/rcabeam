@@ -213,3 +213,10 @@ def test_svd64_rejects_nonrepresentable_input_without_fallback():
         temporal_basis(iq, method="svd", precision="complex64")
     values, _ = temporal_basis(iq, method="svd")
     assert bool(cp.isfinite(values).all())
+
+
+def test_complex64_svd_basis_of_many_frames_passes_the_orthonormality_check(random_iq):
+    """The orthonormality error of a float32 basis grows with the frame count; 400 frames used to be rejected."""
+    iq = cp.asarray(random_iq(np.random.default_rng(0), (2000, 400)))
+    _, basis = temporal_basis(iq, method="svd", precision="complex64")
+    assert apply_temporal_filter(iq, basis, rank_start=3).shape == iq.shape

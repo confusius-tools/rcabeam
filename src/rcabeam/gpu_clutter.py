@@ -227,7 +227,8 @@ def _filter_vectors(basis: cp.ndarray, frames: int, start: int, stop: int) -> tu
     if basis.device.id != cp.cuda.Device().id or basis.shape != (frames, frames):
         raise ValueError("Basis must have shape (frames, frames) on the current device")
     checked = basis.astype(cp.complex128, copy=False)
-    tolerance = max(1e-12, 32 * np.finfo(basis.real.dtype).eps)
+    # The orthonormality error of a computed basis grows with its size (about 0.1 eps per frame in float32).
+    tolerance = max(1e-12, frames * np.finfo(basis.real.dtype).eps)
     if not bool(cp.isfinite(basis).all()) or not bool(
         cp.allclose(checked.conj().T @ checked, cp.eye(frames), rtol=tolerance, atol=tolerance)
     ):

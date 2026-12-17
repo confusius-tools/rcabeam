@@ -126,7 +126,10 @@ def svd_clutter_filter(
     else:
         _, basis = _basis(matrix, method)
         retained = basis[:, rank_start:stop]
-        reconstructed = (matrix @ retained) @ retained.conj().T
+        adjoint = retained.conj().T
+        reconstructed = np.empty(matrix.shape, iq.dtype)
+        for start in range(0, len(matrix), _ROW_CHUNK):
+            reconstructed[start : start + _ROW_CHUNK] = (matrix[start : start + _ROW_CHUNK] @ retained) @ adjoint
     filtered = reconstructed.reshape(iq.shape).astype(iq.dtype, copy=False)
     if not np.isfinite(filtered).all():
         raise np.linalg.LinAlgError("Nonfinite filtered IQ; rescale the input")

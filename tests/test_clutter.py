@@ -65,6 +65,9 @@ def test_gram_chunking_and_noncontiguous_input(random_iq):
     direct_s = np.linalg.svd(iq, compute_uv=False)
     np.testing.assert_allclose(s, direct_s, rtol=1e-13)
     np.testing.assert_allclose(basis @ np.diag(s**2) @ basis.conj().T, iq.conj().T @ iq, rtol=1e-12, atol=1e-10)
+    # The filter is applied in row blocks too; the last block here holds one row.
+    filtered = svd_clutter_filter(iq, rank_start=1, rank_stop=3, method="gram")
+    np.testing.assert_allclose(filtered, svd_clutter_filter(iq, rank_start=1, rank_stop=3), atol=1e-10)
 
 
 def test_strong_clutter_weak_retained_band(matrix_with_spectrum):
