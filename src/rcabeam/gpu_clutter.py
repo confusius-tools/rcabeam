@@ -116,6 +116,7 @@ def temporal_basis(
     precision: Literal["complex64", "complex128"] = "complex128",
     timings: dict[str, float] | None = None,
     diagnostics: dict | None = None,
+    gram_precision: Literal["complex64", "complex128"] | None = None,
 ) -> tuple[cp.ndarray, cp.ndarray]:
     """Return the singular values and temporal singular vectors of GPU IQ.
 
@@ -139,6 +140,9 @@ def temporal_basis(
     diagnostics
         If given, receives the ``gram`` eigenvalue diagnostics: input scale, row
         count, minimum eigenvalue and how many negative eigenvalues were clipped.
+    gram_precision
+        Precision in which ``gram`` accumulates ``X^H X``, when it differs from
+        that of the eigendecomposition. ``None`` uses ``precision``.
 
     Returns
     -------
@@ -147,7 +151,7 @@ def temporal_basis(
     basis
         Temporal singular vectors as columns.
     """
-    return _temporal_basis(_inputs(iq), method, precision, timings, diagnostics)
+    return _temporal_basis(_inputs(iq), method, precision, timings, diagnostics, gram_precision)
 
 
 def _temporal_basis(
@@ -156,16 +160,18 @@ def _temporal_basis(
     precision: Literal["complex64", "complex128"],
     timings: dict[str, float] | None = None,
     diagnostics: dict | None = None,
+    gram_precision: Literal["complex64", "complex128"] | None = None,
 ) -> tuple[cp.ndarray, cp.ndarray]:
     """Compute `temporal_basis` of already validated arrays."""
     frames = arrays[0].shape[-1]
-    if precision not in ("complex64", "complex128"):
+    gram_precision = gram_precision or precision
+    if precision not in ("complex64", "complex128") or gram_precision not in ("complex64", "complex128"):
         raise ValueError("Precision must be complex64 or complex128")
     if method == "svd":
         values, basis, _ = _direct_svd(arrays, timings, precision=precision)
     elif method == "gram":
         begin = perf_counter()
-        dtype = cp.dtype(precision)
+        dtype = cp.dtype(gram_precision)
         scale = max(float(cp.max(cp.abs(part)).item()) for array in arrays for part in (array.real, array.imag))
         rows = sum(array.size // frames for array in arrays)
         gram = cp.zeros((frames, frames), dtype)
@@ -193,15 +199,17 @@ def _temporal_basis(
             timings["matrix_seconds"] = perf_counter() - begin
         begin = perf_counter()
         with errstate(linalg="raise"):
-            eigenvalues, basis = cp.linalg.eigh(gram)
+            eigenvalues, basis = cp.linalg.eigh(gram.astype(precision, copy=False))
         if timings is not None:
             cp.cuda.get_current_stream().synchronize()
             timings["decomposition_seconds"] = perf_counter() - begin
-        tolerance = float(64 * np.finfo(eigenvalues.dtype).eps * frames * cp.max(cp.abs(eigenvalues)).item())
+        # The roundoff of the Gram matrix bounds the negative eigenvalues, whatever the precision of eigh.
+        tolerance = float(64 * np.finfo(dtype).eps * frames * cp.max(cp.abs(eigenvalues)).item())
         minimum = float(eigenvalues[0].item())
         if diagnostics is not None:
             diagnostics.update(
                 precision=precision,
+                gram_precision=gram_precision,
                 input_scale=scale,
                 gram_rows=rows,
                 minimum_eigenvalue=minimum,

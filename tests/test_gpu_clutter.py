@@ -177,6 +177,18 @@ def test_gram64_can_lose_weak_modes_despite_finite_scaled_input(matrix_with_spec
     assert svd_error < 0.05 and svd_error < gram_error
 
 
+def test_gram64_with_complex128_eigenvectors(random_iq):
+    host = random_iq(np.random.default_rng(3), (19, 6), np.complex64)
+    diagnostics = {}
+    values, basis = temporal_basis(cp.asarray(host), gram_precision="complex64", diagnostics=diagnostics)
+    assert basis.dtype == cp.complex128 and diagnostics["gram_precision"] == "complex64"
+    # The values carry the complex64 roundoff of the Gram matrix; the basis is orthonormal in complex128.
+    np.testing.assert_allclose(cp.asnumpy(values), reference_basis(host)[0], rtol=1e-4, atol=1e-4)
+    np.testing.assert_allclose(cp.asnumpy(basis.conj().T @ basis), np.eye(6), atol=2e-14)
+    with pytest.raises(ValueError, match="Precision"):
+        temporal_basis(cp.asarray(host), gram_precision="float32")
+
+
 def test_precision_is_explicit_and_no_automatic_fallback():
     iq = cp.ones((8, 4), cp.complex64)
     with pytest.raises(ValueError, match="Precision"):
