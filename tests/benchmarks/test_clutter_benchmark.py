@@ -48,7 +48,7 @@ def test_small_gpu_run(monkeypatch, capsys, frames):
     report = clutter.run(
         grid=3, elements=4, angles=2, frames=frames, repeat=1, rank_start=2, rank_stop=12 if frames == 16 else frames
     )
-    assert len(report["filtered"]) == 8
+    assert len(report["filtered"]) == 12
     for case in report["filtered"].values():
         assert "skipped" not in case
         assert len(case["trials"]) == 1
@@ -57,7 +57,7 @@ def test_small_gpu_run(monkeypatch, capsys, frames):
         assert trial["decomposition_ms"]["matrix_ms"] >= 0
         assert trial["decomposition_ms"]["decomposition_ms"] >= 0
         assert trial["stages_ms"]["clutter_ms"] >= 0
-        assert "pd_error_vs_svd128" in case
+        assert "pd_error_vs_svd_double" in case
         assert 0 <= case["component_retention"]["blood_power_fraction"] <= 1 + 1e-5
         if frames == 200 and trial["gram_diagnostics"]:
             assert trial["projector_modes"] == 2
@@ -100,22 +100,26 @@ def test_memory_skip_without_fallback(monkeypatch):
 
     def run(raw, scene, *, domain, variant, rank_start, rank_stop, interpolation):
         calls.append((domain, variant))
-        if variant == "svd128":
+        if variant == "svd-double":
             raise cp.cuda.memory.OutOfMemoryError(1, 1)
         return _fake_result(0.75)
 
     result = _compare(monkeypatch, run, repeat=2)
     for domain in ("channel", "beamformed"):
-        assert "GPU memory" in result[f"{domain}/svd128"]["skipped"]
-        for variant in ("svd64", "gram128", "gram64"):
+        assert "GPU memory" in result[f"{domain}/svd-double"]["skipped"]
+        for variant in ("svd-single", "evd-double", "evd-single", "evd-mixed-double", "evd-mixed"):
             assert len(result[f"{domain}/{variant}"]["trials"]) == 2
-            assert "pd_error_vs_svd128" not in result[f"{domain}/{variant}"]
+            assert "pd_error_vs_svd_double" not in result[f"{domain}/{variant}"]
             assert calls.count((domain, variant)) == 3
-        assert calls.count((domain, "svd128")) == 1
+        assert calls.count((domain, "svd-double")) == 1
 
 
-@pytest.mark.parametrize("variant64", ["svd64", "gram64"])
-@pytest.mark.parametrize("outcome", ["inaccurate", "numerical"])
+# The fake power of "inaccurate" contradicts the fake basis, which complex128 eigenvectors are checked against.
+@pytest.mark.parametrize(
+    "outcome,variant64",
+    [(o, v) for o in ("inaccurate", "numerical") for v in ("svd-single", "evd-single", "evd-mixed")]
+    + [("numerical", "evd-mixed-double")],
+)
 def test_complex64_precision_loss_is_reported_without_fallback(monkeypatch, outcome, variant64):
     calls = []
 
@@ -132,7 +136,7 @@ def test_complex64_precision_loss_is_reported_without_fallback(monkeypatch, outc
             assert "decomposition" in case["failed"]
         else:
             assert case["precision_warning"]
-            assert case["pd_error_vs_svd128"]["relative_l2"] == 1
+            assert case["pd_error_vs_svd_double"]["relative_l2"] == 1
     assert calls.count(variant64) == (2 if outcome == "numerical" else 4)
 
 

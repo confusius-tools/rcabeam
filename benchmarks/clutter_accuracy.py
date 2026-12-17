@@ -13,7 +13,7 @@ import numpy as np
 from rich.console import Console
 from rich.table import Table
 
-from benchmarks.common import VARIANTS, label, power, precision, relative_l2
+from benchmarks.common import VARIANTS, eigen_precision, gram_precision, label, power, precision, relative_l2
 from support.clutter_scene import ClutterScene, blood_weights
 
 RATIOS = (10.0, 1e3, 1e5, 1e7)  # Tissue-to-blood Frobenius norm ratios.
@@ -81,7 +81,10 @@ def _filter_on_gpu(variant, gpu, gpu_parts, start, stop, diagnostics):
     if variant.startswith("svd"):
         filtered, _, basis = svd_reference(gpu, rank_start=start, rank_stop=stop, precision=precision(variant))
     else:
-        _, basis = temporal_basis(gpu, precision=precision(variant), diagnostics=diagnostics)
+        _, basis = temporal_basis(
+            gpu, precision=eigen_precision(variant), gram_precision=gram_precision(variant), diagnostics=diagnostics
+        )
+        basis = basis.astype(precision(variant), copy=False)
         filtered = apply_temporal_filter(gpu, basis, rank_start=start, rank_stop=stop)
     probes = {
         name: cp.asnumpy(apply_temporal_filter(value, basis, rank_start=start, rank_stop=stop)).astype(np.complex128)
@@ -217,7 +220,7 @@ def _print(console, records):
     table = Table(title="Worst errors over strengths, gaps and seeds")
     for name in ("Fixture", "Method", "K", "IQ rel", "PD rel", "B err", "T err/B", "Fail"):
         table.add_column(name, justify="left" if name in ("Fixture", "Method") else "right")
-    retention = Table(title="SVD128 reference retention")
+    retention = Table(title="SVD double reference retention")
     for name in ("Fixture", "K", "Blood kept", "Noise kept"):
         retention.add_column(name)
     for family in ("gap", "overlap"):

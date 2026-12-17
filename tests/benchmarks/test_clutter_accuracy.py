@@ -62,7 +62,7 @@ def test_accuracy_metrics_use_one_mixture_basis_and_original_t(input_dtype, monk
         monkeypatch.setattr(backend, name, spy)
     records = accuracy.evaluate(parts, input_dtype=input_dtype, metadata={"seed": 42})
     assert [record["retained_k"] for record in records] == [13, 5]
-    assert calls.count("svd_reference") == 4 and calls.count("temporal_basis") == 4
+    assert calls.count("svd_reference") == 4 and calls.count("temporal_basis") == 8
     for record in records:
         assert record["input_mixing_roundoff_over_blood"] >= 0
         np.testing.assert_allclose(record["measured_tissue_blood_ratio"], 10, rtol=1e-6)
@@ -87,7 +87,7 @@ def test_envelope_exposes_weak_precision_and_compression_loss():
     parts = accuracy.components(64, 32, 42, 1e7, 1.000001)
     records = accuracy.evaluate(parts, input_dtype="complex128", metadata={})
     assert len(records) == 3
-    assert max(r["variants"]["gram64"]["metrics"]["tissue_error_over_input_blood"] for r in records) > 0.01
+    assert max(r["variants"]["evd-single"]["metrics"]["tissue_error_over_input_blood"] for r in records) > 0.01
     overlap = accuracy.evaluate(accuracy.components(64, 32, 42, 10), input_dtype="complex128", metadata={})
     for name in ("tissue", "blood", "noise"):
         retained = [r["reference_retention"][name] for r in overlap]
@@ -118,10 +118,13 @@ def test_numerical_failures_are_records_not_precision_fallback(monkeypatch, fail
     records = accuracy.evaluate(accuracy.components(32, 16, 42, 10, 2), input_dtype="complex128", metadata={})
     assert len(failures) == 2
     for record in records:
-        result = record["variants"]["gram64"]
+        result = record["variants"]["evd-single"]
         assert result["failed"] and "metrics" not in result
         assert result["gram_diagnostics"]["test_marker"] == 1
-        assert all("metrics" in record["variants"][name] for name in ("svd128", "svd64", "gram128"))
+        assert all(
+            "metrics" in record["variants"][name]
+            for name in ("svd-double", "svd-single", "evd-double", "evd-mixed-double", "evd-mixed")
+        )
 
 
 def test_tissue_error_uses_blood_denominator_not_tissue_or_mixture(monkeypatch):
@@ -139,7 +142,7 @@ def test_tissue_error_uses_blood_denominator_not_tissue_or_mixture(monkeypatch):
     monkeypatch.setattr(backend, "apply_temporal_filter", inject)
     records = accuracy.evaluate(parts, input_dtype="complex128", metadata={})
     for record in records:
-        metrics = record["variants"]["svd128"]["metrics"]
+        metrics = record["variants"]["svd-double"]["metrics"]
         assert metrics["iq_relative_l2"] < 1e-10
         np.testing.assert_allclose(metrics["tissue_error_over_input_blood"], 0.01, atol=1e-10)
         np.testing.assert_allclose(metrics["tissue_application_error_over_input_blood"], 0.01, atol=1e-10)
@@ -149,7 +152,7 @@ def test_accuracy_spans_gram_and_projection_chunks():
     pytest.importorskip("cupy")
     records = accuracy.evaluate(accuracy.components(16385, 16, 42, 10, 2), input_dtype="complex128", metadata={})
     for record in records:
-        result = record["variants"]["gram64"]
+        result = record["variants"]["evd-single"]
         assert result["gram_diagnostics"]["gram_rows"] == 16385
         assert result["metrics"]["iq_relative_l2"] < 1e-3
         assert result["metrics"]["tissue_error_over_input_blood"] < 1e-3
@@ -164,5 +167,5 @@ def test_accuracy_compact_output(monkeypatch, capsys):
     assert report["input_dtype"] == "complex128"
     assert {"cublas_math_mode", "cupy_complex64_compute_type"} <= set(report)
     text = capsys.readouterr().out
-    assert "Worst errors" in text and "EVD64" in text and "SVD128" in text
+    assert "Worst errors" in text and "EVD single" in text and "SVD double" in text
     assert '"singular_values"' not in text and len(text.splitlines()) < 85

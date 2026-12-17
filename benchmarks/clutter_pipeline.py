@@ -1,6 +1,6 @@
 """Timed OPW pipelines with clutter filtering on the beamformed IQ or on the channels.
 
-Every `VARIANTS` filter is compared with the complex128 direct SVD (SVD128) of the same domain.
+Every `VARIANTS` filter is compared with the complex128 direct SVD (SVD double) of the same domain.
 """
 
 import gc
@@ -10,15 +10,38 @@ from typing import Literal
 import cupy as cp
 import numpy as np
 
-from benchmarks.common import VARIANTS, failed, power, precision, relative_l2
+from benchmarks.common import VARIANTS, eigen_precision, failed, gram_precision, power, precision, relative_l2
 from rcabeam.clutter import _rank_interval
 from rcabeam.gpu import OpwWorkspace
 from rcabeam.gpu_clutter import _mean_power, apply_temporal_filter, filtered_power, svd_reference, temporal_basis
 from support import probe
 from support.gpu_monitor import TELEMETRY_KEY, monitor_gpu
 
-# Optimized filters further than this from SVD128 get a precision warning.
+# Optimized filters further than this from SVD double get a precision warning.
 PRECISION_LIMIT = 0.005
+
+
+def variant_basis(source, variant, **kwargs):
+    """Singular values and temporal basis of an "evd" `VARIANTS` entry, in the precision that applies its filter.
+
+    Parameters
+    ----------
+    source : cupy.ndarray or tuple of cupy.ndarray
+        IQ with frames on the last axis.
+    variant : str
+        One of the "evd" `VARIANTS`.
+    **kwargs
+        ``timings`` and ``diagnostics`` of `rcabeam.gpu_clutter.temporal_basis`.
+
+    Returns
+    -------
+    values, basis : cupy.ndarray
+        As `rcabeam.gpu_clutter.temporal_basis`.
+    """
+    values, basis = temporal_basis(
+        source, precision=eigen_precision(variant), gram_precision=gram_precision(variant), **kwargs
+    )
+    return values, basis.astype(precision(variant), copy=False)
 
 
 def _filtered_opw(
@@ -67,9 +90,7 @@ def _filtered_opw(
             if power_only:
                 result = _mean_power(result, axis=-1)
         else:
-            values, basis = temporal_basis(
-                source, precision=precision(variant), timings=details, diagnostics=diagnostics
-            )
+            values, basis = variant_basis(source, variant, timings=details, diagnostics=diagnostics)
             pool.free_all_blocks()
             apply_begin = perf_counter()
             if power_only:
@@ -122,7 +143,7 @@ def _filtered_opw(
         "decomposition_ms": {k.removesuffix("_seconds") + "_ms": v * 1e3 for k, v in details.items()},
         "gram_diagnostics": diagnostics,
         "peak_cupy_bytes": peak_bytes,
-        "projector_modes": min(stop - start, raw[0].shape[-1] - (stop - start)) if variant.startswith("gram") else None,
+        "projector_modes": min(stop - start, raw[0].shape[-1] - (stop - start)) if variant.startswith("evd") else None,
     }
 
 
@@ -167,7 +188,7 @@ def timed_filtered_opw(raw, scene, bus, *, domain, variant, rank_start, rank_sto
     -------
     dict
         Timings, power, basis and telemetry, or ``{"skipped": ...}`` without enough memory, or
-        ``{"failed": ...}`` when a complex64 decomposition fails.
+        ``{"failed": ...}`` when a decomposition using complex64 fails.
     """
     try:
         with monitor_gpu(bus) as samples:
@@ -184,7 +205,7 @@ def timed_filtered_opw(raw, scene, bus, *, domain, variant, rank_start, rank_sto
         cp.get_default_memory_pool().free_all_blocks()
         return {"skipped": "insufficient GPU memory"}
     except np.linalg.LinAlgError as error:
-        if precision(variant) == "complex128":
+        if gram_precision(variant) == "complex128":
             raise
         return {"failed": str(error)}
     result[TELEMETRY_KEY] = samples
@@ -229,7 +250,7 @@ def component_retention(basis, sampled, rank_start, rank_stop):
 
 
 def compare_filters(raw, scene, sampled, sample_grid, *, rank_start, rank_stop, repeat, bus):
-    """Time every domain and variant in shuffled order and compare each with SVD128.
+    """Time every domain and variant in shuffled order and compare each with SVD double.
 
     Parameters
     ----------
@@ -240,7 +261,7 @@ def compare_filters(raw, scene, sampled, sample_grid, *, rank_start, rank_stop, 
     sampled : dict of numpy.ndarray
         Beamformed ``mixture``, ``tissue``, ``blood`` and ``noise`` IQ on `sample_grid`.
     sample_grid : tuple of numpy.ndarray
-        Subset of the scene grid used to check the SVD128 power.
+        Subset of the scene grid used to check the SVD double power.
     rank_start, rank_stop : int
         Kept SVD modes.
     repeat : int
@@ -277,12 +298,12 @@ def compare_filters(raw, scene, sampled, sample_grid, *, rank_start, rank_stop, 
             "component_retention": component_retention(result["basis"], sampled, rank_start, rank_stop),
             "trials": [],
         }
-        direct = f"{domain}/svd128"
+        direct = f"{domain}/svd-double"
         if direct in references:
             error = _power_error(result["power"], references[direct])
-            records[key]["pd_error_vs_svd128"] = error
+            records[key]["pd_error_vs_svd_double"] = error
             records[key]["precision_warning"] = _imprecise(error)
-            if variant == "gram128":
+            if variant == "evd-double":
                 np.testing.assert_allclose(result["power"], references[direct], rtol=0.005, atol=0.005)
         del result
     rng = np.random.default_rng(42)
@@ -298,10 +319,10 @@ def compare_filters(raw, scene, sampled, sample_grid, *, rank_start, rank_stop, 
                 references.pop(key, None)
                 continue
             np.testing.assert_allclose(result["power"], references[key], rtol=0.002, atol=0.002)
-            direct = f"{domain}/svd128"
+            direct = f"{domain}/svd-double"
             if direct in references:
-                result["pd_error_vs_svd128"] = _power_error(result["power"], references[direct])
-                records[key]["precision_warning"] |= _imprecise(result["pd_error_vs_svd128"])
+                result["pd_error_vs_svd_double"] = _power_error(result["power"], references[direct])
+                records[key]["precision_warning"] |= _imprecise(result["pd_error_vs_svd_double"])
             del result["power"], result["basis"]
             records[key]["trials"].append(result)
     return records

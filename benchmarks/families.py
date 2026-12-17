@@ -1,6 +1,6 @@
-"""Time each beamformer with SVD channel filtering on the same synthetic clutter scene.
+"""Time each beamformer with channel clutter filtering on the same synthetic clutter scene.
 
-A trial covers upload, SVD filtering, beamforming and download. One untimed warm-up run compiles
+A trial covers upload, clutter filtering, beamforming and download. One untimed warm-up run compiles
 the kernels and gives the reference output that later trials must reproduce.
 """
 
@@ -11,15 +11,15 @@ from time import perf_counter
 import cupy as cp
 import numpy as np
 
-from benchmarks.clutter_pipeline import timed_filtered_opw
-from benchmarks.common import failed, relative_l2
-from rcabeam.gpu_clutter import svd_clutter_filter
+from benchmarks.clutter_pipeline import timed_filtered_opw, variant_basis
+from benchmarks.common import failed, precision, relative_l2
+from rcabeam.gpu_clutter import apply_temporal_filter, svd_clutter_filter
 from support.clutter_scene import clutter_scene
 from support.gpu_monitor import TELEMETRY_KEY, monitor_gpu
 from support.scene import hybrid_dmas, native_maps, target_voxels
 
 
-def _opw(raw, scene, bus, repeat, rank_start, rank_stop, interpolation):
+def _opw(raw, scene, bus, repeat, variant, rank_start, rank_stop, interpolation):
     """OPW through `benchmarks.clutter_pipeline`, which also times its stages."""
     trials = []
     for _ in range(repeat + 1):
@@ -28,7 +28,7 @@ def _opw(raw, scene, bus, repeat, rank_start, rank_stop, interpolation):
             scene,
             bus,
             domain="channel",
-            variant="svd64",
+            variant=variant,
             rank_start=rank_start,
             rank_stop=rank_stop,
             interpolation=interpolation,
@@ -61,7 +61,7 @@ def _methods(family, scene, interpolation, frame_chunk):
     raise ValueError(f"Unknown method family {family}")
 
 
-def _time(method, raw, rank_start, rank_stop):
+def _time(method, raw, variant, rank_start, rank_stop):
     """Run one method from host channels, returning its map and stage times in milliseconds."""
     cp.get_default_memory_pool().free_all_blocks()
     cp.cuda.Stream.null.synchronize()
@@ -69,9 +69,14 @@ def _time(method, raw, rank_start, rank_stop):
     inputs = tuple(map(cp.asarray, raw))
     cp.cuda.Stream.null.synchronize()
     uploaded = perf_counter()
-    filtered = svd_clutter_filter(
-        inputs, method="svd", precision="complex64", rank_start=rank_start, rank_stop=rank_stop
-    )
+    if variant.startswith("svd"):
+        filtered = svd_clutter_filter(
+            inputs, method="svd", precision=precision(variant), rank_start=rank_start, rank_stop=rank_stop
+        )
+    else:
+        filtered = apply_temporal_filter(
+            inputs, variant_basis(inputs, variant)[1], rank_start=rank_start, rank_stop=rank_stop
+        )
     cp.cuda.Stream.null.synchronize()
     filtered_at = perf_counter()
     volume = method(filtered)
@@ -90,7 +95,19 @@ def _dmas_errors(volume, reference, grid):
 
 
 def run(
-    *, family, grid, elements, angles, frames, repeat, rank_start, rank_stop, sampling_mode, interpolation, frame_chunk
+    *,
+    family,
+    variant,
+    grid,
+    elements,
+    angles,
+    frames,
+    repeat,
+    rank_start,
+    rank_stop,
+    sampling_mode,
+    interpolation,
+    frame_chunk,
 ):
     """Time the methods of one family on the clutter scene.
 
@@ -98,6 +115,8 @@ def run(
     ----------
     family : str
         One of `benchmarks.timing.SUITES`; "pipeline" is OPW.
+    variant : str
+        Clutter filter, one of `benchmarks.common.VARIANTS`.
     grid, elements, angles, frames : int
         Scene size, see `support.clutter_scene.clutter_scene`.
     repeat : int
@@ -120,7 +139,7 @@ def run(
     raw = scene.channels()
     bus = cp.cuda.Device().pci_bus_id
     report = {
-        "filter": "svd64",
+        "filter": variant,
         "sampling_mode": sampling_mode,
         "channel_shape": list(raw[0].shape),
         "rank_start": rank_start,
@@ -130,7 +149,7 @@ def run(
         return (
             report
             | {"interpolation": interpolation}
-            | _opw(raw, scene, bus, repeat, rank_start, rank_stop, interpolation)
+            | _opw(raw, scene, bus, repeat, variant, rank_start, rank_stop, interpolation)
         )
     methods = _methods(family, scene, interpolation, frame_chunk)
     warm, results = {}, {name: {"trials_ms": [], "stages_ms": {"upload_ms": [], "filter_ms": []}} for name in methods}
@@ -139,7 +158,7 @@ def run(
         rng.shuffle(order)
         for name in order:
             with monitor_gpu(bus) as samples:
-                volume, (total, upload, filtering) = _time(methods[name], raw, rank_start, rank_stop)
+                volume, (total, upload, filtering) = _time(methods[name], raw, variant, rank_start, rank_stop)
             if trial == 0:
                 if not np.isfinite(volume).all():
                     raise ValueError(f"Nonfinite {family} output for {name}")

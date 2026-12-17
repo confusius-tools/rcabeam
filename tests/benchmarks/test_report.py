@@ -88,7 +88,7 @@ def _render(report):
 def test_render_shows_one_table_with_environment_and_errors():
     text = _render(_report())
     assert "Test GPU" in text and "commit abc1234" in text
-    assert text.count("Full pipeline with SVD channel filtering") == 1
+    assert text.count("Full pipeline with SVD single channel filtering") == 1
     assert "1,400 (1,300-1,500)" in text
     assert "10.9%" in text and "ref" in text and "Target: 200 frames per 400 ms" in text
     assert "response (DMAS)" in text

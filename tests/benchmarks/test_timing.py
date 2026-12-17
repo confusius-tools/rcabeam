@@ -58,7 +58,7 @@ def test_settings_are_routed_and_one_report_written(calls, tmp_path, capsys):
         interpolation="linear",
         frame_chunk=9,
     )
-    assert calls == [dict(expected, family=family) for family in timing.SUITES]
+    assert calls == [dict(expected, family=family, variant="svd-single") for family in timing.SUITES]
     assert json.loads(path.read_text()) == report
     assert report["targets"] == timing.TARGETS
     assert '"suites"' not in capsys.readouterr().out
@@ -86,7 +86,7 @@ def test_invalid_arguments_exit_before_importing_the_suites(no_suites, args):
 def test_help_does_not_import_the_suites(no_suites, capsys):
     with pytest.raises(SystemExit, match="0"):
         timing.main(["--help"])
-    assert "SVD channel" in capsys.readouterr().out
+    assert "channel clutter filtering" in capsys.readouterr().out
 
 
 def test_strict_report_rejects_nonfinite_details(monkeypatch, tmp_path):
@@ -95,6 +95,19 @@ def test_strict_report_rejects_nonfinite_details(monkeypatch, tmp_path):
     with pytest.raises(ValueError):
         timing.main(["--output", str(path)])
     assert not path.exists()
+
+
+def test_real_gpu_mixed_precision_filter(monkeypatch):
+    pytest.importorskip("cupy")
+    pytest.importorskip("rcabeam._cuda_impl")
+    from benchmarks import clutter_pipeline, families
+
+    for module in (clutter_pipeline, families):
+        monkeypatch.setattr(module, "monitor_gpu", lambda bus: nullcontext([]))
+    args = "--grid 3 --elements 4 --angles 2 --frames 7 --repeat 1 --rank-start 2 --filter evd-mixed"
+    report = timing.main(args.split())
+    assert all(suite["filter"] == "evd-mixed" for suite in report["suites"].values())
+    assert len(report["rows"]) == 6 and all(row["status"] == "ok" and row["samples_ms"] for row in report["rows"])
 
 
 def test_real_gpu_all_suites(monkeypatch, tmp_path):
@@ -119,7 +132,7 @@ def test_real_gpu_all_suites(monkeypatch, tmp_path):
     assert set(suites) == set(timing.SUITES)
     assert suites["pipeline"]["channel_shape"] == [276, 4, 2, 7]
     assert len(suites["pipeline"]["trials"]) == 1
-    assert all(suite["filter"] == "svd64" for suite in suites.values())
+    assert all(suite["filter"] == "svd-single" for suite in suites.values())
     assert suites["dmas"]["frame_chunk"] == 4
     assert [row["method"] for row in report["rows"]] == [
         "OPW",
@@ -143,6 +156,7 @@ def test_pipeline_beamforms_with_the_requested_interpolation(monkeypatch):
     with patch.object(clutter_pipeline, "OpwWorkspace", wraps=clutter_pipeline.OpwWorkspace) as workspace:
         suite = families.run(
             family="pipeline",
+            variant="svd-single",
             grid=3,
             elements=4,
             angles=2,

@@ -14,8 +14,18 @@ HELP = dict(
     frames="ensemble length",
     repeat="timed trials per method",
 )
-# Clutter filters: direct SVD or Gram eigendecomposition (EVD), in complex128 or complex64.
-VARIANTS = ("svd128", "svd64", "gram128", "gram64")
+# Clutter filters: direct SVD or Gram eigendecomposition (EVD). Each entry gives the display name
+# and the precisions of the Gram matrix, of the decomposition and of the filter application.
+_SINGLE, _DOUBLE = "complex64", "complex128"
+_VARIANTS = {
+    "svd-double": ("SVD double", _DOUBLE, _DOUBLE, _DOUBLE),
+    "svd-single": ("SVD single", _SINGLE, _SINGLE, _SINGLE),
+    "evd-double": ("EVD double", _DOUBLE, _DOUBLE, _DOUBLE),
+    "evd-single": ("EVD single", _SINGLE, _SINGLE, _SINGLE),
+    "evd-mixed-double": ("EVD mixed, double projection", _SINGLE, _DOUBLE, _DOUBLE),
+    "evd-mixed": ("EVD mixed", _SINGLE, _DOUBLE, _SINGLE),
+}
+VARIANTS = tuple(_VARIANTS)
 
 
 def workload_parser(description):
@@ -86,13 +96,23 @@ def failed(record):
 
 
 def precision(variant):
-    """CuPy precision of a `VARIANTS` entry."""
-    return "complex64" if variant.endswith("64") else "complex128"
+    """CuPy precision in which a `VARIANTS` entry applies its filter."""
+    return _VARIANTS[variant][3]
+
+
+def eigen_precision(variant):
+    """CuPy precision of the decomposition of a `VARIANTS` entry."""
+    return _VARIANTS[variant][2]
+
+
+def gram_precision(variant):
+    """CuPy precision of the Gram matrix of an "evd" `VARIANTS` entry."""
+    return _VARIANTS[variant][1]
 
 
 def label(variant):
-    """Display name of a `VARIANTS` entry, such as "EVD64"."""
-    return variant.upper().replace("GRAM", "EVD")
+    """Display name of a `VARIANTS` entry, such as "EVD single"."""
+    return _VARIANTS[variant][0]
 
 
 def power(iq):

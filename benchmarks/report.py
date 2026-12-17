@@ -12,7 +12,7 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 
-from benchmarks.common import failed
+from benchmarks.common import failed, label
 from support.gpu_monitor import TELEMETRY_KEY
 
 SCHEMA_VERSION = 4
@@ -31,7 +31,7 @@ FAMILY_ERROR_METRIC = {"dmas": "response"}
 
 @dataclass
 class Row:
-    """Timings of one method's full pipeline (upload, SVD channel filter, beamforming)."""
+    """Timings of one method's full pipeline (upload, channel clutter filter, beamforming)."""
 
     method: str
     samples_ms: list[float]
@@ -82,7 +82,7 @@ def _pipeline_rows(suite):
 def _method_rows(family, suite):
     rows = []
     error_name = FAMILY_ERROR_METRIC.get(family)
-    for name, label in METHOD_LABELS[family].items():
+    for name, method_label in METHOD_LABELS[family].items():
         record = suite.get("methods", {}).get(name)
         if not record:
             continue
@@ -90,7 +90,7 @@ def _method_rows(family, suite):
         errors = record.get("relative_l2") or {}
         rows.append(
             Row(
-                label,
+                method_label,
                 list(record.get("trials_ms", [])),
                 upload_ms=_median(stages.get("upload_ms", [])),
                 filter_ms=_median(stages.get("filter_ms", [])),
@@ -357,7 +357,8 @@ def render(console: Console, report):
         console.print(f"[yellow]Warning:[/yellow] {note}")
     if rows:
         start, stop = workload["rank_start"], workload["rank_stop"]
-        console.print(_table(rows, f"Full pipeline with SVD channel filtering (retain modes [{start}, {stop}))"))
+        name = label(workload.get("filter", "svd-single"))
+        console.print(_table(rows, f"Full pipeline with {name} channel filtering (retain modes [{start}, {stop}))"))
         labels = sorted({ERROR_METRICS.get(r.error_label, r.error_label) for r in rows if r.error_label})
         console.print(
             f"[dim]Error: relative L2 difference from the conventional method ({', '.join(labels)}). "
@@ -442,13 +443,17 @@ def compare(console: Console, before, after, *, labels=("before", "after")):
     sampling = [r["workload"].get("sampling_mode") for r in (before, after)]
     if sampling[0] != sampling[1]:
         console.print(f"sampling mode: {sampling[0]} -> {sampling[1]}")
-    ignore = {"interpolation", "sampling_mode"}
+    # Reports saved before the filter could be chosen used SVD single.
+    filters = [r["workload"].get("filter", "svd-single") for r in (before, after)]
+    if filters[0] != filters[1]:
+        console.print(f"clutter filter: {label(filters[0])} -> {label(filters[1])}")
+    ignore = {"interpolation", "sampling_mode", "filter"}
     if {k: v for k, v in before["workload"].items() if k not in ignore} != {
         k: v for k, v in after["workload"].items() if k not in ignore
     }:
         console.print("[yellow]Warning:[/yellow] the workloads differ.")
     table = Table(title="Benchmark comparison")
-    for label, justify in (
+    for heading, justify in (
         ("Method", "left"),
         ("Before ms", "right"),
         ("After ms", "right"),
@@ -456,7 +461,7 @@ def compare(console: Console, before, after, *, labels=("before", "after")):
         ("Error before", "right"),
         ("Error after", "right"),
     ):
-        table.add_column(label, justify=justify)
+        table.add_column(heading, justify=justify)
     for key in new:
         if key not in old:
             continue

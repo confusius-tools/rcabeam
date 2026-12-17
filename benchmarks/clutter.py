@@ -113,7 +113,7 @@ def _print_filters(console, filtered, rank_start, rank_stop):
         if failed(record):
             table.add_row(name, "skipped" if "skipped" in record else "failed", "-", "-", "-", "-")
             continue
-        error = record.get("pd_error_vs_svd128", {}).get("relative_l2")
+        error = record.get("pd_error_vs_svd_double", {}).get("relative_l2")
         retention = record["component_retention"]
         table.add_row(
             name,
@@ -124,12 +124,14 @@ def _print_filters(console, filtered, rank_start, rank_stop):
             f"{retention['blood_power_fraction']:.2%}",
         )
     console.print(table)
-    console.print("[dim]PD err: relative L2 against SVD128 of the same domain. Tissue left, blood kept: power.[/dim]")
+    console.print(
+        "[dim]PD err: relative L2 against SVD double of the same domain. Tissue left, blood kept: power.[/dim]"
+    )
     for key, record in filtered.items():
         if failed(record):
             console.print(f"{key}: {record.get('failed', record.get('skipped'))}", markup=False)
         elif record.get("precision_warning"):
-            console.print(f"Warning: {key} differs from SVD128 by more than 0.5%.")
+            console.print(f"Warning: {key} differs from SVD double by more than 0.5%.")
         if record.get("gram_diagnostics", {}).get("negative_eigenvalues"):
             console.print(f"{key}: clipped {record['gram_diagnostics']['negative_eigenvalues']} negative eigenvalues.")
 

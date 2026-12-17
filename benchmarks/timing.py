@@ -1,11 +1,11 @@
-"""Benchmark the RCA beamformers, each with SVD channel clutter filtering, on one synthetic scene."""
+"""Benchmark the RCA beamformers, each with channel clutter filtering, on one synthetic scene."""
 
 import importlib
 from pathlib import Path
 
 from rich.console import Console
 
-from benchmarks.common import save_report, workload, workload_parser
+from benchmarks.common import VARIANTS, save_report, workload, workload_parser
 from benchmarks.report import build_report, compare, load, render
 from support import probe
 
@@ -43,6 +43,12 @@ def main(argv=None):
         help=f"Verasonics IQ sampling mode: BS100BW is 15 MS/s, NS200BW 30 MS/s (default: {probe.DEFAULT_MODE})",
     )
     parser.add_argument(
+        "--filter",
+        choices=VARIANTS,
+        default="svd-single",
+        help="clutter filter: direct SVD or Gram eigendecomposition, by precision (default: svd-single)",
+    )
+    parser.add_argument(
         "--compare",
         nargs=2,
         type=Path,
@@ -68,12 +74,17 @@ def main(argv=None):
     families = importlib.import_module("benchmarks.families")
     suites = {
         suite: families.run(
-            family=suite, **options, interpolation=args.interpolation, frame_chunk=args.dmas_frame_chunk
+            family=suite,
+            variant=args.filter,
+            **options,
+            interpolation=args.interpolation,
+            frame_chunk=args.dmas_frame_chunk,
         )
         for suite in SUITES
     }
     shape = suites["pipeline"].get("grid")
     description = options | dict(
+        filter=args.filter,
         interpolation=args.interpolation,
         dmas_frame_chunk=args.dmas_frame_chunk,
         grid_shape=" x ".join(map(str, shape)) if shape else f"{args.grid} lateral",
