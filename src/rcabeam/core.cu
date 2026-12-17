@@ -1,4 +1,5 @@
 #include "rcabeam.h"
+#include "kernels.cuh"
 
 #include <cuda_runtime.h>
 #include <math_constants.h>
@@ -20,31 +21,6 @@ const char *rcabeam_status_string(rcabeam_status status) {
   return "unknown error";
 }
 
-__device__ __forceinline__ float2 cadd(float2 a, float2 b) {
-  return make_float2(a.x + b.x, a.y + b.y);
-}
-
-__device__ __forceinline__ float2 cmul(float2 a, float2 b) {
-  return make_float2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x);
-}
-
-__device__ __forceinline__ float2 cconj(float2 a) {
-  return make_float2(a.x, -a.y);
-}
-
-__device__ __forceinline__ float cabs2(float2 a) {
-  return a.x * a.x + a.y * a.y;
-}
-
-__device__ __forceinline__ float2 signed_sqrt(float2 x) {
-  float mag = hypotf(x.x, x.y);
-  if (mag == 0.0f) {
-    return make_float2(0.0f, 0.0f);
-  }
-  float scale = rsqrtf(mag);
-  return make_float2(x.x * scale, x.y * scale);
-}
-
 __global__ void opw_kernel(const float2 *iq, float2 *out, size_t n_voxels,
                            size_t n_angles, size_t n_frames) {
   size_t i = blockIdx.x * blockDim.x + threadIdx.x;
@@ -56,7 +32,7 @@ __global__ void opw_kernel(const float2 *iq, float2 *out, size_t n_voxels,
   float2 acc = make_float2(0.0f, 0.0f);
   size_t base = voxel * n_angles * n_frames + frame;
   for (size_t angle = 0; angle < n_angles; ++angle) {
-    acc = cadd(acc, iq[base + angle * n_frames]);
+    acc = add(acc, iq[base + angle * n_frames]);
   }
   out[i] = acc;
 }
@@ -75,10 +51,10 @@ __global__ void xdoppler_pd_kernel(const float2 *iq, float *out,
     float2 rc = make_float2(0.0f, 0.0f);
     float2 cr = make_float2(0.0f, 0.0f);
     for (size_t a = 0; a < rc_count; ++a)
-      rc = cadd(rc, iq[base + (rc_start + a) * n_frames + frame]);
+      rc = add(rc, iq[base + (rc_start + a) * n_frames + frame]);
     for (size_t a = 0; a < cr_count; ++a)
-      cr = cadd(cr, iq[base + (cr_start + a) * n_frames + frame]);
-    mean = cadd(mean, cmul(rc, cconj(cr)));
+      cr = add(cr, iq[base + (cr_start + a) * n_frames + frame]);
+    mean = add(mean, mul(rc, make_float2(cr.x, -cr.y)));
   }
   mean.x /= static_cast<float>(n_frames);
   mean.y /= static_cast<float>(n_frames);
@@ -98,10 +74,10 @@ __global__ void rc_fmas_pd_kernel(const float2 *iq, float *out, size_t n_voxels,
     float2 rc = make_float2(0.0f, 0.0f);
     float2 cr = make_float2(0.0f, 0.0f);
     for (size_t a = 0; a < rc_count; ++a)
-      rc = cadd(rc, signed_sqrt(iq[base + (rc_start + a) * n_frames + frame]));
+      rc = add(rc, root(iq[base + (rc_start + a) * n_frames + frame]));
     for (size_t a = 0; a < cr_count; ++a)
-      cr = cadd(cr, signed_sqrt(iq[base + (cr_start + a) * n_frames + frame]));
-    power += cabs2(cmul(rc, cr));
+      cr = add(cr, root(iq[base + (cr_start + a) * n_frames + frame]));
+    power += norm2(mul(rc, cr));
   }
   out[voxel] = power / static_cast<float>(n_frames);
 }
@@ -155,6 +131,7 @@ rcabeam_status rcabeam_rc_fmas_pd_device(const void *iq, float *out,
   return launch_status();
 }
 
+template <int INTERP>
 __device__ __forceinline__ float2 delay_sample(
     const float2 *iq_ch, const float *scan_coords, const float *elements,
     const float *angles, const float *t_start, size_t n_samples,
@@ -163,32 +140,28 @@ __device__ __forceinline__ float2 delay_sample(
   float x = scan_coords[3 * voxel + 0];
   float z = scan_coords[3 * voxel + 1];
   float y = scan_coords[3 * voxel + 2];
-  float theta = angles[angle];
-  float u_tx = config == 0 ? y : x;
-  float v_rx = config == 0 ? x : y;
-  float dv = v_rx - elements[ch];
-  if (f_number > 0.0f && fabsf(dv) > z / (2.0f * f_number))
+  float dv = (config == 0 ? x : y) - elements[ch];
+  if (!receive_active(dv, z, f_number))
     return make_float2(0.0f, 0.0f);
-  float tau_tx = (z * cosf(theta) + u_tx * sinf(theta)) / c;
-  float tau = tau_tx + sqrtf(z * z + dv * dv) / c;
+  float sn, cs;
+  sincosf(angles[angle], &sn, &cs);
+  float tau = transmit_delay(z, config == 0 ? y : x, sn, cs, c) +
+              receive_delay(z, dv, c);
   float sample = (tau - t_start[angle]) * fs;
-  int i0 = static_cast<int>(floorf(sample));
   if (!(sample >= 0 && sample <= n_samples - 1))
     return make_float2(0.0f, 0.0f);
-  float w = sample - static_cast<float>(i0);
-  size_t idx0 = (static_cast<size_t>(i0) * n_channels + ch) * n_angles + angle;
-  size_t idx1 =
-      ((i0 == n_samples - 1 ? i0 : i0 + 1) * static_cast<size_t>(n_channels) + ch) * n_angles + angle;
-  float2 a = iq_ch[idx0];
-  float2 b = iq_ch[idx1];
-  float2 val =
-      make_float2((1.0f - w) * a.x + w * b.x, (1.0f - w) * a.y + w * b.y);
+  int i0 = static_cast<int>(floorf(sample));
+  auto load = [&](int row) {
+    return iq_ch[(static_cast<size_t>(row) * n_channels + ch) * n_angles + angle];
+  };
+  float2 val = interpolate_rows<INTERP>(load, i0, sample - static_cast<float>(i0),
+                                        static_cast<int>(n_samples));
   float ph = 2.0f * CUDART_PI_F * f_demod * tau;
-  float s, co;
-  sincosf(ph, &s, &co);
-  return cmul(val, make_float2(co, s));
+  sincosf(ph, &sn, &cs);
+  return mul(val, make_float2(cs, sn));
 }
 
+template <int INTERP>
 __global__ void delay_rca_channels_kernel(
     const float2 *iq_ch, const float *scan_coords, const float *elements,
     const float *angles, const float *t_start, float2 *out, size_t n_samples,
@@ -202,7 +175,7 @@ __global__ void delay_rca_channels_kernel(
   size_t angle = i - voxel * n_angles;
   float2 acc = make_float2(0.0f, 0.0f);
   for (size_t ch = 0; ch < n_channels; ++ch) {
-    acc = cadd(acc, delay_sample(iq_ch, scan_coords, elements, angles, t_start,
+    acc = add(acc, delay_sample<INTERP>(iq_ch, scan_coords, elements, angles, t_start,
                                  n_samples, n_channels, n_angles, voxel, ch,
                                  angle, config, c, fs, f_demod, f_number));
   }
@@ -213,34 +186,51 @@ static bool invalid_delay_args(const void *iq_ch, const float *scan_coords_m,
                                const float *elements_m, const float *angles_rad,
                                const float *t_start_s, const void *out,
                                size_t n_samples, size_t n_channels,
-                               size_t n_angles, size_t n_voxels, int config) {
+                               size_t n_angles, size_t n_voxels, int config,
+                               int interpolation) {
   return iq_ch == nullptr || scan_coords_m == nullptr ||
          elements_m == nullptr || angles_rad == nullptr ||
          t_start_s == nullptr || out == nullptr || n_samples < 2 ||
          n_channels == 0 || n_angles == 0 || n_voxels == 0 ||
-         (config != 0 && config != 1);
+         (config != 0 && config != 1) || interpolation < 0 ||
+         interpolation > 2;
 }
+
+// Launch KERNEL<interpolation>; the mode is a template argument, so each one is
+// its own instantiation.
+#define LAUNCH_DELAY(KERNEL, BLOCKS, ...)                                      \
+  switch (interpolation) {                                                     \
+  case INTERPOLATION_NEAREST:                                                  \
+    KERNEL<INTERPOLATION_NEAREST><<<BLOCKS, threads>>>(__VA_ARGS__);           \
+    break;                                                                     \
+  case INTERPOLATION_LINEAR:                                                   \
+    KERNEL<INTERPOLATION_LINEAR><<<BLOCKS, threads>>>(__VA_ARGS__);            \
+    break;                                                                     \
+  default:                                                                     \
+    KERNEL<INTERPOLATION_CUBIC><<<BLOCKS, threads>>>(__VA_ARGS__);             \
+  }
 
 rcabeam_status rcabeam_delay_rca_channels_device(
     const void *iq_ch, const float *scan_coords_m, const float *elements_m,
     const float *angles_rad, const float *t_start_s, void *out,
     size_t n_samples, size_t n_channels, size_t n_angles, size_t n_voxels,
     int config, float sound_speed_m_s, float sampling_freq_hz,
-    float demod_freq_hz, float f_number) {
+    float demod_freq_hz, float f_number, int interpolation) {
   if (invalid_delay_args(iq_ch, scan_coords_m, elements_m, angles_rad,
                          t_start_s, out, n_samples, n_channels, n_angles,
-                         n_voxels, config))
+                         n_voxels, config, interpolation))
     return RCABEAM_ERROR_ARGUMENT;
   int threads = 128;
   int blocks = static_cast<int>((n_voxels * n_angles + threads - 1) / threads);
-  delay_rca_channels_kernel<<<blocks, threads>>>(
-      static_cast<const float2 *>(iq_ch), scan_coords_m, elements_m, angles_rad,
-      t_start_s, static_cast<float2 *>(out), n_samples, n_channels, n_angles,
-      n_voxels, config, sound_speed_m_s, sampling_freq_hz, demod_freq_hz,
-      f_number);
+  LAUNCH_DELAY(
+      delay_rca_channels_kernel, blocks, static_cast<const float2 *>(iq_ch),
+      scan_coords_m, elements_m, angles_rad, t_start_s,
+      static_cast<float2 *>(out), n_samples, n_channels, n_angles, n_voxels,
+      config, sound_speed_m_s, sampling_freq_hz, demod_freq_hz, f_number);
   return launch_status();
 }
 
+template <int INTERP>
 __global__ void delay_rca_channel_sum_kernel(
     const float2 *iq_ch, const float *scan_coords, const float *elements,
     const float *angles, const float *t_start, float2 *channel_sum,
@@ -254,7 +244,7 @@ __global__ void delay_rca_channel_sum_kernel(
   size_t ch = i - voxel * n_channels;
   float2 acc = make_float2(0.0f, 0.0f);
   for (size_t angle = 0; angle < n_angles; ++angle) {
-    acc = cadd(acc, delay_sample(iq_ch, scan_coords, elements, angles, t_start,
+    acc = add(acc, delay_sample<INTERP>(iq_ch, scan_coords, elements, angles, t_start,
                                  n_samples, n_channels, n_angles, voxel, ch,
                                  angle, config, c, fs, f_demod, f_number));
   }
@@ -267,17 +257,13 @@ __global__ void n_active_kernel(const float *scan_coords, const float *elements,
   size_t voxel = blockIdx.x * blockDim.x + threadIdx.x;
   if (voxel >= n_voxels)
     return;
-  if (f_number <= 0.0f) {
-    n_active[voxel] = static_cast<float>(n_channels);
-    return;
-  }
   float x = scan_coords[3 * voxel + 0];
   float z = scan_coords[3 * voxel + 1];
   float y = scan_coords[3 * voxel + 2];
   float v_rx = config == 0 ? x : y;
   float count = 0.0f;
   for (size_t ch = 0; ch < n_channels; ++ch) {
-    count += fabsf(v_rx - elements[ch]) <= z / (2.0f * f_number) ? 1.0f : 0.0f;
+    count += receive_active(v_rx - elements[ch], z, f_number) ? 1.0f : 0.0f;
   }
   n_active[voxel] = count;
 }
@@ -287,10 +273,11 @@ rcabeam_status rcabeam_delay_rca_channel_data_device(
     const float *angles_rad, const float *t_start_s, void *channel_sum,
     void *angle_sum, float *n_active, size_t n_samples, size_t n_channels,
     size_t n_angles, size_t n_voxels, int config, float sound_speed_m_s,
-    float sampling_freq_hz, float demod_freq_hz, float f_number) {
+    float sampling_freq_hz, float demod_freq_hz, float f_number,
+    int interpolation) {
   if (invalid_delay_args(iq_ch, scan_coords_m, elements_m, angles_rad,
                          t_start_s, angle_sum, n_samples, n_channels, n_angles,
-                         n_voxels, config))
+                         n_voxels, config, interpolation))
     return RCABEAM_ERROR_ARGUMENT;
   if (channel_sum == nullptr || n_active == nullptr)
     return RCABEAM_ERROR_ARGUMENT;
@@ -300,12 +287,14 @@ rcabeam_status rcabeam_delay_rca_channel_data_device(
   int channel_blocks =
       static_cast<int>((n_voxels * n_channels + threads - 1) / threads);
   int voxel_blocks = static_cast<int>((n_voxels + threads - 1) / threads);
-  delay_rca_channels_kernel<<<angle_blocks, threads>>>(
+  LAUNCH_DELAY(
+      delay_rca_channels_kernel, angle_blocks,
       static_cast<const float2 *>(iq_ch), scan_coords_m, elements_m, angles_rad,
       t_start_s, static_cast<float2 *>(angle_sum), n_samples, n_channels,
       n_angles, n_voxels, config, sound_speed_m_s, sampling_freq_hz,
       demod_freq_hz, f_number);
-  delay_rca_channel_sum_kernel<<<channel_blocks, threads>>>(
+  LAUNCH_DELAY(
+      delay_rca_channel_sum_kernel, channel_blocks,
       static_cast<const float2 *>(iq_ch), scan_coords_m, elements_m, angles_rad,
       t_start_s, static_cast<float2 *>(channel_sum), n_samples, n_channels,
       n_angles, n_voxels, config, sound_speed_m_s, sampling_freq_hz,

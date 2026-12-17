@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from operator import index
 from typing import Literal
 
 import numpy as np
@@ -225,6 +226,42 @@ def _starts(t_start: float | ArrayLike, n_angles: int) -> NDArray[np.float32]:
     return _f32(np.broadcast_to(np.asarray(t_start, dtype=np.float32), (n_angles,)))
 
 
+def _check_acquisition(
+    shape: tuple[int, ...],
+    angles: NDArray[np.floating],
+    t_start: float | NDArray[np.floating],
+    grid: tuple[NDArray[np.floating], NDArray[np.floating], NDArray[np.floating]],
+    geom: RCAGeometry,
+) -> NDArray[np.float32]:
+    """Validate a channel shape against its acquisition and return one float32 first sample time per angle.
+
+    Shared by every GPU entry point, so they all reject the same inputs.
+
+    Raises
+    ------
+    ValueError
+        The shape is not a nonempty `(samples, channels, angles, frames)` with at least two samples, or the grid
+        or geometry does not match it, is not finite, or has a nonpositive sound speed, sampling frequency or
+        F-number.
+    """
+    if len(shape) != 4 or any(index(n) < 1 for n in shape) or shape[0] < 2:
+        raise ValueError("Expected nonempty (samples, channels, angles, frames), samples >= 2")
+    if len(grid) != 3 or any(np.ndim(axis) != 1 or not len(axis) or not np.isfinite(axis).all() for axis in grid):
+        raise ValueError("Grid axes must be nonempty finite coordinate vectors")
+    vectors = (angles, geom.x_el, geom.y_el)
+    if any(np.ndim(v) != 1 for v in vectors) or [len(v) for v in vectors] != [shape[2], shape[1], shape[1]]:
+        raise ValueError("Geometry must match the channel/angle dimensions")
+    # The kernels take float32, so the constants must be finite at that precision.
+    if not np.isfinite(_f32([geom.c, geom.fs, geom.f_demod])).all() or geom.c <= 0 or geom.fs <= 0:
+        raise ValueError("Sound speed and sampling frequency must be finite and positive")
+    if geom.fnumber is not None and not (np.isfinite(geom.fnumber) and geom.fnumber > 0):
+        raise ValueError("F-number must be positive or None")
+    starts = _starts(t_start, shape[2])
+    if not all(np.isfinite(v).all() for v in (*vectors, starts)):
+        raise ValueError("Geometry and sample starts must be finite")
+    return starts
+
+
 def _fnumber_arg(geom: RCAGeometry) -> float:
     """Return the F-number as the CUDA kernels take it, -1 for the full aperture."""
     return -1.0 if geom.fnumber is None else float(geom.fnumber)
@@ -284,7 +321,7 @@ def delay_rca_channels(
     use_cuda
         Use the CUDA extension when it is built. NumPy is used otherwise.
     interpolation
-        Fast-time interpolation. CUDA is only used for `linear`.
+        Fast-time interpolation: `nearest`, `linear` or `cubic` (Catmull-Rom).
 
     Returns
     -------
@@ -292,9 +329,8 @@ def delay_rca_channels(
         Per-angle DAS IQ volumes with shape `(nx, nz, ny, n_angles)`.
     """
     x, z, y = grid
-    _check_interpolation(interpolation)
-    # The per-frame CUDA delay kernels only implement linear interpolation.
-    kernel = _cuda_function("delay_rca_channels") if use_cuda and interpolation == "linear" else None
+    interpolation_code = _check_interpolation(interpolation)
+    kernel = _cuda_function("delay_rca_channels") if use_cuda else None
     if kernel is not None:
         scan = _scan_coords(grid)
         out = np.empty((len(scan), len(angles)), dtype=np.complex64)
@@ -310,6 +346,7 @@ def delay_rca_channels(
             float(geom.fs),
             float(geom.f_demod),
             _fnumber_arg(geom),
+            interpolation_code,
         )
         return out.reshape((len(x), len(z), len(y), len(angles)))
 
@@ -351,7 +388,7 @@ def delay_rca_channel_data(
     use_cuda
         Use the CUDA extension when it is built. NumPy is used otherwise.
     interpolation
-        Fast-time interpolation. CUDA is only used for `linear`.
+        Fast-time interpolation: `nearest`, `linear` or `cubic` (Catmull-Rom).
 
     Returns
     -------
@@ -363,9 +400,8 @@ def delay_rca_channel_data(
         Dynamic-aperture active channel count with shape `(nx, nz, ny)`.
     """
     x, z, y = grid
-    _check_interpolation(interpolation)
-    # The per-frame CUDA delay kernels only implement linear interpolation.
-    kernel = _cuda_function("delay_rca_channel_data") if use_cuda and interpolation == "linear" else None
+    interpolation_code = _check_interpolation(interpolation)
+    kernel = _cuda_function("delay_rca_channel_data") if use_cuda else None
     if kernel is not None:
         arr = np.ascontiguousarray(iq_ch, dtype=np.complex64)
         scan = _scan_coords(grid)
@@ -387,6 +423,7 @@ def delay_rca_channel_data(
             float(geom.fs),
             float(geom.f_demod),
             _fnumber_arg(geom),
+            interpolation_code,
         )
         shape = (len(x), len(z), len(y))
         return channel_sum.reshape((*shape, nch)), angle_sum.reshape((*shape, n_angles)), n_active.reshape(shape)

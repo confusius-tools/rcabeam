@@ -34,11 +34,15 @@ def test_aperture_power_matches_python(pd, atol, random_iq) -> None:
     np.testing.assert_allclose(pd(iq, rc_idx, cr_idx), pd(iq, rc_idx, cr_idx, use_cuda=False), rtol=1e-5, atol=atol)
 
 
+@pytest.mark.parametrize("interpolation", ["nearest", "linear", "cubic"])
 @pytest.mark.parametrize("config", ["RC", "CR"])
 @pytest.mark.parametrize("delay", [delay_rca_channels, delay_rca_channel_data])
-def test_delay_matches_python(delay, config) -> None:
+def test_delay_matches_python(delay, config, interpolation) -> None:
     ch = simulate_point(GEOM, ANGLES, (0.0, 12e-3, 0.0), 320, 8e-6, config)
-    got, expected = (delay(ch, ANGLES, 8e-6, GRID, GEOM, config, use_cuda=use_cuda) for use_cuda in (True, False))
+    got, expected = (
+        delay(ch, ANGLES, 8e-6, GRID, GEOM, config, use_cuda=use_cuda, interpolation=interpolation)
+        for use_cuda in (True, False)
+    )
     if delay is delay_rca_channels:
         got, expected = (got,), (expected,)
     for actual, desired in zip(got, expected, strict=True):

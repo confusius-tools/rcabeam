@@ -55,7 +55,8 @@ rcabeam_status rcabeam_rc_fmas_pd_device(
 
 /* Delay-and-sum complex64 channels (n_samples, n_channels, n_angles) of one aperture
  * into out (n_voxels, n_angles). scan_coords_m is (n_voxels, 3) as (x, z, y).
- * config: 0 RC (receive on x elements), 1 CR (receive on y elements). */
+ * config: 0 RC (receive on x elements), 1 CR (receive on y elements).
+ * interpolation: as in rcabeam_ensemble_device. */
 rcabeam_status rcabeam_delay_rca_channels_device(
     const void* iq_ch,
     const float* scan_coords_m,
@@ -71,7 +72,8 @@ rcabeam_status rcabeam_delay_rca_channels_device(
     float sound_speed_m_s,
     float sampling_freq_hz,
     float demod_freq_hz,
-    float f_number
+    float f_number,
+    int interpolation
 );
 
 /* Like rcabeam_delay_rca_channels_device, also writing the sum over angles
@@ -94,15 +96,16 @@ rcabeam_status rcabeam_delay_rca_channel_data_device(
     float sound_speed_m_s,
     float sampling_freq_hz,
     float demod_freq_hz,
-    float f_number
+    float f_number,
+    int interpolation
 );
 
 /* Reorder complex64 (samples, channels, angles, frames) to (channels, angles, samples, frames). */
 rcabeam_status rcabeam_pack_ensemble_device(const void* source, void* target, size_t ns, size_t nc, size_t na, size_t nt);
 
 /* Like rcabeam_pack_ensemble_device, from int16 (samples, channels, angles, frames, 2)
- * holding (I, Q) as Verasonics BS modes deliver them. Writes I - jQ (see the int16 note
- * in the README). */
+ * holding (I, Q) as Verasonics BS modes deliver them. Writes I - jQ (see the note on
+ * simultaneous I and Q in src/rcabeam/iq.py). */
 rcabeam_status rcabeam_pack_ensemble_int16_device(const void* source, void* target, size_t ns, size_t nc, size_t na,
                                                   size_t nt);
 

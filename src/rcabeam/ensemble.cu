@@ -1,23 +1,11 @@
 #include "rcabeam.h"
+#include "kernels.cuh"
 #include <cuda_runtime.h>
 #include <cuda_fp16.h>
 #include <math_constants.h>
 #include <cstdint>
 
 namespace {
-__device__ float2 add(float2 a, float2 b) {
-  return make_float2(a.x + b.x, a.y + b.y);
-}
-__device__ float2 mul(float2 a, float2 b) {
-  return make_float2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x);
-}
-__device__ float norm2(float2 a) { return a.x * a.x + a.y * a.y; }
-__device__ float2 root(float2 a) {
-  float m = hypotf(a.x, a.y);
-  float w = m > 0 ? rsqrtf(m) : 0;
-  return make_float2(a.x * w, a.y * w);
-}
-
 constexpr int FRAME_LANES = 32;
 // Each warp owns one voxel and thirty-two consecutive frames.
 // Geometry is shared within each group; nearby voxels share cached samples.
@@ -36,12 +24,12 @@ __global__ void geometry(const float *scan, const float *xe, const float *ye,
   if (receive) {
     float dv =
         (config == 0 ? x : y) - (config == 0 ? xe[element] : ye[element]);
-    tau = sqrtf(z * z + dv * dv) / c;
-    active = fn <= 0 || fabsf(dv) <= z / (2 * fn);
+    tau = receive_delay(z, dv, c);
+    active = receive_active(dv, z, fn);
   } else {
     float sn, cs;
     sincosf(angles[element], &sn, &cs);
-    tau = (z * cs + (config == 0 ? y : x) * sn) / c;
+    tau = transmit_delay(z, config == 0 ? y : x, sn, cs, c);
   }
   float sn, cs;
   sincosf(2 * CUDART_PI_F * fd * tau, &sn, &cs);
@@ -83,50 +71,6 @@ __device__ float4 parameters(const float4 *rx, const float4 *tx,
   return make_float4(static_cast<float>(i0), w, co, s);
 }
 
-// Fast-time interpolation of the packed baseband IQ. All modes accept the same
-// samples as linear interpolation (0 <= index <= ns - 1); taps beyond either end
-// repeat the nearest valid sample.
-constexpr int INTERPOLATION_NEAREST = 0;
-constexpr int INTERPOLATION_LINEAR = 1;
-constexpr int INTERPOLATION_CUBIC = 2;
-
-template <int INTERP>
-__host__ __device__ constexpr int interpolation_taps() {
-  return INTERP == INTERPOLATION_NEAREST  ? 1
-         : INTERP == INTERPOLATION_LINEAR ? 2
-                                          : 4;
-}
-
-// Sample row read by tap `tap` for an index whose integer part is i0 and
-// fractional part is w.
-template <int INTERP>
-__device__ int tap_row(int tap, int i0, float w, int ns) {
-  if constexpr (INTERP == INTERPOLATION_NEAREST) {
-    return min(i0 + (w >= 0.5f ? 1 : 0), ns - 1);
-  } else if constexpr (INTERP == INTERPOLATION_LINEAR) {
-    return tap == 0 ? i0 : min(i0 + 1, ns - 1);
-  } else {
-    return tap == 0   ? max(i0 - 1, 0)
-           : tap == 1 ? i0
-           : tap == 2 ? min(i0 + 1, ns - 1)
-                      : min(i0 + 2, ns - 1);
-  }
-}
-
-// Catmull-Rom spline (cubic Hermite with tangents (p2 - p0) / 2) through p1
-// and p2, as used by other open-source RCA beamformers:
-// https://cubic.org/docs/hermite.htm
-__device__ float2 catmull_rom(float2 p0, float2 p1, float2 p2, float2 p3,
-                              float t) {
-  float ax = 0.5f * (3.f * (p1.x - p2.x) - p0.x + p3.x);
-  float ay = 0.5f * (3.f * (p1.y - p2.y) - p0.y + p3.y);
-  float bx = p0.x - 2.5f * p1.x + 2.f * p2.x - 0.5f * p3.x;
-  float by = p0.y - 2.5f * p1.y + 2.f * p2.y - 0.5f * p3.y;
-  float cx = 0.5f * (p2.x - p0.x), cy = 0.5f * (p2.y - p0.y);
-  return make_float2(fmaf(fmaf(fmaf(ax, t, bx), t, cx), t, p1.x),
-                     fmaf(fmaf(fmaf(ay, t, by), t, cy), t, p1.y));
-}
-
 // The same spline as a weighted sum of its four samples. The weights depend only
 // on the fractional position, so a frame batch computes them once per channel.
 struct SplineWeights {
@@ -158,23 +102,14 @@ __device__ float2 interpolate(const float2 *iq, float4 params, size_t ns,
     return make_float2(0, 0);
   float w = params.y, co = params.z, s = params.w;
   size_t first_row = ((ch * na + angle) * ns) * nt + frame;
-  auto load = [&](int tap) {
-    size_t index =
-        first_row + static_cast<size_t>(tap_row<INTERP>(tap, i0, w, ns)) * nt;
+  auto load = [&](int row) {
+    size_t index = first_row + static_cast<size_t>(row) * nt;
     if constexpr (HALF)
       return __half22float2(reinterpret_cast<const __half2 *>(iq)[index]);
     else
       return iq[index];
   };
-  float2 value;
-  if constexpr (INTERP == INTERPOLATION_NEAREST) {
-    value = load(0);
-  } else if constexpr (INTERP == INTERPOLATION_LINEAR) {
-    float2 a = load(0), b = load(1);
-    value = make_float2(fmaf(w, b.x - a.x, a.x), fmaf(w, b.y - a.y, a.y));
-  } else {
-    value = catmull_rom(load(0), load(1), load(2), load(3), w);
-  }
+  float2 value = interpolate_rows<INTERP>(load, i0, w, static_cast<int>(ns));
   return mul(value, make_float2(co, s));
 }
 

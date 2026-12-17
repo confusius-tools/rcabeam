@@ -123,7 +123,7 @@ def compound_channels(
     interpolation
         Fast-time interpolation, as in ``rcabeam.sim``.
     use_cuda
-        Use the CUDA delay kernel for ``"cross"`` on a single frame with linear interpolation.
+        Use the CUDA delay kernel for ``"cross"`` on a single frame.
 
     Returns
     -------

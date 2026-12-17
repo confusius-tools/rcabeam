@@ -38,8 +38,10 @@ struct DeviceBuffer {
     explicit DeviceBuffer(size_t bytes) {
         if (bytes > 0) check_cuda(cudaMalloc(&ptr, bytes));
     }
-    ~DeviceBuffer() {
+    ~DeviceBuffer() { release(); }
+    void release() {
         if (ptr != nullptr) cudaFree(ptr);
+        ptr = nullptr;
     }
     DeviceBuffer(const DeviceBuffer&) = delete;
     DeviceBuffer& operator=(const DeviceBuffer&) = delete;
@@ -203,8 +205,9 @@ struct DelayInputs {
 
 void delay_rca_channels(
     ComplexIn3 iq_ch, Coords scan_coords_m, FloatIn1 elements_m, FloatIn1 angles_rad, FloatIn1 t_start_s,
-    ComplexOut2 out, int config, float sound_speed_m_s, float sampling_freq_hz, float demod_freq_hz, float f_number
+    ComplexOut2 out, int config, float sound_speed_m_s, float sampling_freq_hz, float demod_freq_hz, float f_number, int interpolation
 ) {
+    require_interpolation(interpolation);
     DelayInputs in(iq_ch, scan_coords_m, elements_m, angles_rad, t_start_s);
     if (out.shape(0) != in.n_voxels() || out.shape(1) != in.n_angles()) {
         throw std::invalid_argument("out must have shape (n_voxels, n_angles)");
@@ -216,7 +219,7 @@ void delay_rca_channels(
     check_status(rcabeam_delay_rca_channels_device(
         in.iq, in.scan, in.elements, in.angles, in.tstart, d_out,
         in.n_samples(), in.n_channels(), in.n_angles(), in.n_voxels(),
-        config, sound_speed_m_s, sampling_freq_hz, demod_freq_hz, f_number
+        config, sound_speed_m_s, sampling_freq_hz, demod_freq_hz, f_number, interpolation
     ));
     check_cuda(cudaDeviceSynchronize());
     copy_to_host(out, d_out);
@@ -225,8 +228,9 @@ void delay_rca_channels(
 void delay_rca_channel_data(
     ComplexIn3 iq_ch, Coords scan_coords_m, FloatIn1 elements_m, FloatIn1 angles_rad, FloatIn1 t_start_s,
     ComplexOut2 channel_sum, ComplexOut2 angle_sum, FloatOut1 n_active,
-    int config, float sound_speed_m_s, float sampling_freq_hz, float demod_freq_hz, float f_number
+    int config, float sound_speed_m_s, float sampling_freq_hz, float demod_freq_hz, float f_number, int interpolation
 ) {
+    require_interpolation(interpolation);
     DelayInputs in(iq_ch, scan_coords_m, elements_m, angles_rad, t_start_s);
     size_t n_voxels = in.n_voxels();
     if (channel_sum.shape(0) != n_voxels || channel_sum.shape(1) != in.n_channels()) throw std::invalid_argument("channel_sum must have shape (n_voxels, n_channels)");
@@ -244,7 +248,7 @@ void delay_rca_channel_data(
     check_status(rcabeam_delay_rca_channel_data_device(
         in.iq, in.scan, in.elements, in.angles, in.tstart, d_channel, d_angle, d_active,
         in.n_samples(), in.n_channels(), in.n_angles(), n_voxels,
-        config, sound_speed_m_s, sampling_freq_hz, demod_freq_hz, f_number
+        config, sound_speed_m_s, sampling_freq_hz, demod_freq_hz, f_number, interpolation
     ));
     check_cuda(cudaDeviceSynchronize());
     copy_to_host(channel_sum, d_channel);
@@ -294,6 +298,9 @@ double ensemble_from_channels(
     DeviceBuffer<complex64> packed_rc(packed_bytes), packed_cr(packed_bytes);
     DeviceBuffer<int> range_error(half_storage ? sizeof(int) : 0);
     pack_pair(dr,dq,packed_rc.ptr,packed_cr.ptr,range_error.ptr,half_storage,ns,nc,na,nt);
+    // The packed copies replace the staged uploads; free those once packing is done, before the scratch buffers.
+    check_cuda(cudaStreamSynchronize(nullptr));
+    owned_rc.release(); owned_cr.release();
     // Cooperative-kernel methods (OPW, XDoppler, RC-FMAS, apertures) get longer
     // launches to reduce wave tails; keep St-SW scratch bounded and DMAS as tuned.
     size_t limit=(method==3 || method==4) ? 4096:16384;
@@ -425,9 +432,9 @@ NB_MODULE(_cuda_impl, m) {
     m.def("delay_rca_channels", &delay_rca_channels, nb::call_guard<nb::gil_scoped_release>(),
         "iq_ch"_a.noconvert(), "scan_coords_m"_a.noconvert(), "elements_m"_a.noconvert(), "angles_rad"_a.noconvert(),
         "t_start_s"_a.noconvert(), "out"_a.noconvert(), "config"_a,
-        "sound_speed_m_s"_a, "sampling_freq_hz"_a, "demod_freq_hz"_a, "f_number"_a);
+        "sound_speed_m_s"_a, "sampling_freq_hz"_a, "demod_freq_hz"_a, "f_number"_a, "interpolation"_a);
     m.def("delay_rca_channel_data", &delay_rca_channel_data, nb::call_guard<nb::gil_scoped_release>(),
         "iq_ch"_a.noconvert(), "scan_coords_m"_a.noconvert(), "elements_m"_a.noconvert(), "angles_rad"_a.noconvert(),
         "t_start_s"_a.noconvert(), "channel_sum"_a.noconvert(), "angle_sum"_a.noconvert(), "n_active"_a.noconvert(),
-        "config"_a, "sound_speed_m_s"_a, "sampling_freq_hz"_a, "demod_freq_hz"_a, "f_number"_a);
+        "config"_a, "sound_speed_m_s"_a, "sampling_freq_hz"_a, "demod_freq_hz"_a, "f_number"_a, "interpolation"_a);
 }
