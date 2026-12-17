@@ -26,7 +26,7 @@ METHOD_LABELS = {
     "dmas": {"conventional": "DMAS-CCF-ACF", "hybrid": "DMAS hybrid"},
 }
 # Suites whose methods are compared with the suite's conventional method, and on what.
-ERROR_METRIC = {"dmas": "response"}
+FAMILY_ERROR_METRIC = {"dmas": "response"}
 
 
 @dataclass
@@ -81,7 +81,7 @@ def _pipeline_rows(suite):
 
 def _method_rows(family, suite):
     rows = []
-    error_name = ERROR_METRIC.get(family)
+    error_name = FAMILY_ERROR_METRIC.get(family)
     for name, label in METHOD_LABELS[family].items():
         record = suite.get("methods", {}).get(name)
         if not record:

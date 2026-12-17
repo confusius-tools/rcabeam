@@ -23,7 +23,7 @@ from support import probe
 SOUND_SPEED = 1540.0
 RF_PEAK = 2000.0
 FIELD_II_RATE_HZ = 120e6  # Field II quantizes delays to its sampling period, so it runs well above 4 x 15 MHz.
-RF_RATE_HZ = 4 * probe.CENTER_HZ  # The ADC rate of the Verasonics BS modes.
+RF_RATE_HZ = probe.RF_RATE_HZ  # The ADC rate of the Verasonics BS modes.
 ELEMENT_WIDTH_M = 0.10e-3  # Kerf of the RC15gV is not published; 10 µm is assumed.
 SUB_ELEMENT_M = 0.4e-3  # Field II sub-element length along the elongated direction (below sqrt(lambda z / pi)).
 

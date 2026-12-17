@@ -18,8 +18,6 @@ from support.clutter_scene import clutter_scene
 from support.gpu_monitor import TELEMETRY_KEY, monitor_gpu
 from support.scene import hybrid_dmas, native_maps, target_voxels
 
-FAMILIES = ("pipeline", "xdoppler-rc-fmas", "st-sw", "dmas")
-
 
 def _opw(raw, scene, bus, repeat, rank_start, rank_stop, interpolation):
     """OPW through `benchmarks.clutter_pipeline`, which also times its stages."""
@@ -99,7 +97,7 @@ def run(
     Parameters
     ----------
     family : str
-        One of `FAMILIES`; "pipeline" is OPW.
+        One of `benchmarks.timing.SUITES`; "pipeline" is OPW.
     grid, elements, angles, frames : int
         Scene size, see `support.clutter_scene.clutter_scene`.
     repeat : int

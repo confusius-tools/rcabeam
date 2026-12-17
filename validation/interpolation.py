@@ -20,6 +20,7 @@ import numpy as np
 from rich.console import Console
 from rich.table import Table
 
+from benchmarks.common import relative_l2
 from rcabeam import beamform_ensemble
 from support import probe
 from support.scene import acquisition_geometry, simulate_channels
@@ -44,10 +45,6 @@ def fft_upsample(iq, factor):
         padded[half] *= 0.5
         padded[-half] = padded[half]
     return np.fft.ifft(padded, axis=0) * factor
-
-
-def _relative_l2(actual, expected):
-    return float(np.linalg.norm(actual - expected) / np.linalg.norm(expected))
 
 
 def _channels(angles, geom, rate_hz, bandwidth_hz):
@@ -84,10 +81,10 @@ def run(*, grid=24, elements=24, angles=8, rates_hz=DEFAULT_RATES_HZ, bandwidth_
                     "iq_rate_hz": rate,
                     "samples_per_channel": rc.shape[0],
                     "interpolation": name,
-                    "iq_error": _relative_l2(iq, reference),
-                    "power_error": _relative_l2(np.abs(iq) ** 2, np.abs(reference) ** 2),
-                    "iq_error_vs_ideal": _relative_l2(iq, ideal),
-                    "power_error_vs_ideal": _relative_l2(np.abs(iq) ** 2, np.abs(ideal) ** 2),
+                    "iq_error": relative_l2(iq, reference),
+                    "power_error": relative_l2(np.abs(iq) ** 2, np.abs(reference) ** 2),
+                    "iq_error_vs_ideal": relative_l2(iq, ideal),
+                    "power_error_vs_ideal": relative_l2(np.abs(iq) ** 2, np.abs(ideal) ** 2),
                 }
             )
     return {
