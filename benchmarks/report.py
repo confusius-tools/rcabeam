@@ -19,6 +19,8 @@ SCHEMA_VERSION = 4
 # Warn when the median SM clock under load is this far below the GPU's maximum.
 CLOCK_WARNING_FRACTION = 0.85
 
+# What a trial keeps from the previous one; see `benchmarks.families`.
+MODE_LABELS = {"rebuild": "rebuilt every trial", "acquisition": "acquisition loop"}
 # Display names of the methods of each suite but the OPW pipeline.
 METHOD_LABELS = {
     "xdoppler-rc-fmas": {"xdoppler": "XDoppler", "rc_fmas": "RC-FMAS"},
@@ -292,10 +294,21 @@ def _error_cell(row):
     return "ref" if row.error == 0 else _percent(row.error)
 
 
-def _table(rows, title):
+def _budget_ms(report):
+    """Time available per ensemble: its duration at the target frame rate."""
+    return report["workload"]["frames"] / report["targets"]["prf_hz"] * 1e3
+
+
+def _within(value, budget):
+    """A time, green when it fits the budget and red otherwise."""
+    return f"[{'green' if value <= budget else 'red'}]{_ms(value)}[/]"
+
+
+def _table(rows, title, budget):
     table = Table(title=title, title_justify="left")
     table.add_column("Method", style="bold", min_width=8)
-    table.add_column("Total ms (range)", justify="right", no_wrap=True, min_width=19)
+    table.add_column("Median ms", justify="right", no_wrap=True, min_width=9)
+    table.add_column("Worst ms", justify="right", no_wrap=True, min_width=8)
     table.add_column("Upload", justify="right", min_width=6)
     table.add_column("Filter", justify="right", min_width=6)
     table.add_column("Beamform", justify="right", min_width=8)
@@ -304,8 +317,15 @@ def _table(rows, title):
         if row.status != "ok" or not row.samples_ms:
             table.add_row(row.method, f"{row.status}: {row.reason or ''}")
             continue
-        spread = f"{_ms(row.median_ms)} ({_ms(min(row.samples_ms))}-{_ms(max(row.samples_ms))})"
-        table.add_row(row.method, spread, _ms(row.upload_ms), _ms(row.filter_ms), _ms(row.compute_ms), _error_cell(row))
+        table.add_row(
+            row.method,
+            _ms(row.median_ms),
+            _within(max(row.samples_ms), budget),
+            _ms(row.upload_ms),
+            _ms(row.filter_ms),
+            _ms(row.compute_ms),
+            _error_cell(row),
+        )
     return table
 
 
@@ -358,7 +378,9 @@ def render(console: Console, report):
     if rows:
         start, stop = workload["rank_start"], workload["rank_stop"]
         name = label(workload.get("filter", "svd-single"))
-        console.print(_table(rows, f"Full pipeline with {name} channel filtering (retain modes [{start}, {stop}))"))
+        loop = MODE_LABELS[workload.get("mode", "rebuild")]
+        title = f"Full pipeline with {name} channel filtering, {loop} (retain modes [{start}, {stop}))"
+        console.print(_table(rows, title, _budget_ms(report)))
         labels = sorted({ERROR_METRICS.get(r.error_label, r.error_label) for r in rows if r.error_label})
         console.print(
             f"[dim]Error: relative L2 difference from the conventional method ({', '.join(labels)}). "
@@ -367,6 +389,7 @@ def render(console: Console, report):
     targets = report["targets"]
     console.print(
         f"[dim]Target: {targets['frames']} frames per {targets['budget_ms']:.0f} ms ({targets['prf_hz']} Hz). "
+        f"Worst: slowest timed trial, green within the {_budget_ms(report):.0f} ms of this ensemble. "
         "Synthetic scene.[/dim]"
     )
 
@@ -447,7 +470,10 @@ def compare(console: Console, before, after, *, labels=("before", "after")):
     filters = [r["workload"].get("filter", "svd-single") for r in (before, after)]
     if filters[0] != filters[1]:
         console.print(f"clutter filter: {label(filters[0])} -> {label(filters[1])}")
-    ignore = {"interpolation", "sampling_mode", "filter"}
+    modes = [r["workload"].get("mode", "rebuild") for r in (before, after)]
+    if modes[0] != modes[1]:
+        console.print(f"mode: {MODE_LABELS[modes[0]]} -> {MODE_LABELS[modes[1]]}")
+    ignore = {"interpolation", "sampling_mode", "filter", "mode"}
     if {k: v for k, v in before["workload"].items() if k not in ignore} != {
         k: v for k, v in after["workload"].items() if k not in ignore
     }:
@@ -484,6 +510,37 @@ def compare(console: Console, before, after, *, labels=("before", "after")):
     )
 
 
+def matrix(console: Console, reports):
+    """Print the median and worst total time of every method with every filter, one table per mode.
+
+    Parameters
+    ----------
+    console : rich.console.Console
+        Output.
+    reports : list of dict
+        Reports from `build_report`, one per filter and mode.
+    """
+    for mode, name in MODE_LABELS.items():
+        chosen = {r["workload"].get("filter", "svd-single"): r for r in reports if r["workload"].get("mode") == mode}
+        if not chosen:
+            continue
+        budget = _budget_ms(next(iter(chosen.values())))
+        table = Table(title=f"Median / worst total ms, {name}", title_justify="left")
+        table.add_column("Method", style="bold")
+        for variant in chosen:
+            table.add_column(label(variant), justify="right")
+        cells = {}
+        for variant, report in chosen.items():
+            for row in map(row_from_dict, report["rows"]):
+                cells.setdefault(row.method, {})[variant] = (
+                    f"{_ms(row.median_ms)} / {_within(max(row.samples_ms), budget)}" if row.samples_ms else row.status
+                )
+        for method, row in cells.items():
+            table.add_row(method, *(row.get(variant, "—") for variant in chosen))
+        console.print(table)
+        console.print(f"[dim]Green: the worst trial fits the {budget:.0f} ms of one ensemble.[/dim]")
+
+
 def load(path):
     """Read a saved report.
 
@@ -500,4 +557,4 @@ def load(path):
     return json.loads(Path(path).read_text())
 
 
-__all__ = ["Row", "build_report", "compare", "environment", "load", "render", "rows_from_suites"]
+__all__ = ["Row", "build_report", "compare", "environment", "load", "matrix", "render", "rows_from_suites"]

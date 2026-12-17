@@ -6,7 +6,7 @@ from pathlib import Path
 from rich.console import Console
 
 from benchmarks.common import VARIANTS, save_report, workload, workload_parser
-from benchmarks.report import build_report, compare, load, render
+from benchmarks.report import MODE_LABELS, build_report, compare, load, matrix, render
 from support import probe
 
 SUITES = ("pipeline", "xdoppler-rc-fmas", "st-sw", "dmas")
@@ -26,8 +26,8 @@ def main(argv=None):
 
     Returns
     -------
-    dict or None
-        The report, or None with ``--compare``.
+    dict, list of dict or None
+        The report, the reports of ``--sweep``, or None with ``--compare``.
     """
     parser = workload_parser(__doc__)
     parser.add_argument(
@@ -47,6 +47,20 @@ def main(argv=None):
         choices=VARIANTS,
         default="svd-single",
         help="clutter filter: direct SVD or Gram eigendecomposition, by precision (default: svd-single)",
+    )
+    parser.add_argument(
+        "--mode",
+        choices=tuple(MODE_LABELS),
+        default="rebuild",
+        help="rebuild everything in each trial, or loop over ensembles as an acquisition would, with int16 "
+        "input from pinned memory and persistent buffers (default: rebuild)",
+    )
+    parser.add_argument(
+        "--sweep",
+        type=Path,
+        metavar="DIR",
+        help="run every filter in both modes, saving one report per case in DIR and reusing those already "
+        "there, then print the time of every method with every filter",
     )
     parser.add_argument(
         "--compare",
@@ -70,27 +84,45 @@ def main(argv=None):
     if args.dmas_frame_chunk < 1:
         parser.error("The DMAS frame chunk must be positive")
 
-    # Imported only now so that --help and argument errors work without a GPU.
-    families = importlib.import_module("benchmarks.families")
-    suites = {
-        suite: families.run(
-            family=suite,
-            variant=args.filter,
-            **options,
+    def run(variant, mode):
+        # Imported only now so that --help, argument errors and saved sweeps work without a GPU.
+        families = importlib.import_module("benchmarks.families")
+        suites = {
+            suite: families.run(
+                family=suite,
+                variant=variant,
+                mode=mode,
+                **options,
+                interpolation=args.interpolation,
+                frame_chunk=args.dmas_frame_chunk,
+            )
+            for suite in SUITES
+        }
+        shape = suites["pipeline"].get("grid")
+        description = options | dict(
+            filter=variant,
+            mode=mode,
             interpolation=args.interpolation,
-            frame_chunk=args.dmas_frame_chunk,
+            dmas_frame_chunk=args.dmas_frame_chunk,
+            grid_shape=" x ".join(map(str, shape)) if shape else f"{args.grid} lateral",
         )
-        for suite in SUITES
-    }
-    shape = suites["pipeline"].get("grid")
-    description = options | dict(
-        filter=args.filter,
-        interpolation=args.interpolation,
-        dmas_frame_chunk=args.dmas_frame_chunk,
-        grid_shape=" x ".join(map(str, shape)) if shape else f"{args.grid} lateral",
-    )
-    report = build_report(suites, description, TARGETS)
-    render(Console(), report)
+        return build_report(suites, description, TARGETS)
+
+    console = Console()
+    if args.sweep:
+        args.sweep.mkdir(parents=True, exist_ok=True)
+        reports = []
+        for mode in MODE_LABELS:
+            for variant in VARIANTS:
+                path = args.sweep / f"{mode}_{variant}.json"
+                if not path.exists():
+                    console.print(f"Running {variant}, {MODE_LABELS[mode]}...")
+                    save_report(run(variant, mode), path)
+                reports.append(load(path))
+        matrix(console, reports)
+        return reports
+    report = run(args.filter, args.mode)
+    render(console, report)
     save_report(report, args.output)
     return report
 

@@ -2,6 +2,10 @@
 
 A trial covers upload, clutter filtering, beamforming and download. One untimed warm-up run compiles
 the kernels and gives the reference output that later trials must reproduce.
+
+The "rebuild" mode uploads complex64 channels and rebuilds every buffer in each trial. The
+"acquisition" mode processes consecutive ensembles as an acquisition loop would: int16 (I, Q) from
+pinned host memory, with the device buffers and the workspaces that exist kept between ensembles.
 """
 
 from random import Random
@@ -9,14 +13,26 @@ from statistics import median
 from time import perf_counter
 
 import cupy as cp
+import cupyx
 import numpy as np
 
 from benchmarks.clutter_pipeline import timed_filtered_opw, variant_basis
 from benchmarks.common import failed, precision, relative_l2
-from rcabeam.gpu_clutter import apply_temporal_filter, svd_clutter_filter
+from rcabeam.dmas.hybrid import HybridDmasWorkspace
+from rcabeam.gpu import OpwWorkspace
+from rcabeam.gpu_clutter import _mean_power, apply_temporal_filter, svd_clutter_filter
+from support import probe
 from support.clutter_scene import clutter_scene
 from support.gpu_monitor import TELEMETRY_KEY, monitor_gpu
 from support.scene import hybrid_dmas, native_maps, target_voxels
+
+# Interleaved (I, Q) int16 to complex64 I - jQ, the Verasonics convention of `rcabeam.iq`.
+_iq_from_int16 = cp.ElementwiseKernel(
+    "raw int16 pairs",
+    "complex64 iq",
+    "iq = complex<float>(pairs[2 * i], -(float)pairs[2 * i + 1])",
+    "benchmark_iq_from_int16",
+)
 
 
 def _opw(raw, scene, bus, repeat, variant, rank_start, rank_stop, interpolation):
@@ -61,6 +77,88 @@ def _methods(family, scene, interpolation, frame_chunk):
     raise ValueError(f"Unknown method family {family}")
 
 
+def _clutter_filter(inputs, variant, rank_start, rank_stop):
+    """Filter device channels with one of `benchmarks.common.VARIANTS`."""
+    if variant.startswith("svd"):
+        return svd_clutter_filter(
+            inputs, method="svd", precision=precision(variant), rank_start=rank_start, rank_stop=rank_stop
+        )
+    return apply_temporal_filter(inputs, variant_basis(inputs, variant)[1], rank_start=rank_start, rank_stop=rank_stop)
+
+
+def _acquisition_methods(family, scene, shape, interpolation, frame_chunk):
+    """As `_methods`, plus OPW, with the OPW and hybrid DMAS workspaces built once.
+
+    The other methods have no persistent workspace, so they allocate in every ensemble.
+    """
+    if family == "pipeline":
+        opw = OpwWorkspace(shape, scene.angles, probe.T_START_S, scene.grid, scene.geom, interpolation=interpolation)
+
+        def reconstruct(data):
+            opw.pack(*data)
+            return cp.asnumpy(_mean_power(opw.reconstruct(), axis=-1))
+
+        return {"opw": reconstruct}
+    methods = _methods(family, scene, interpolation, frame_chunk)
+    if family == "dmas":
+        hybrid = HybridDmasWorkspace(
+            shape, scene.angles, probe.T_START_S, scene.grid, scene.geom, frame_chunk=frame_chunk
+        )
+        methods["hybrid"] = lambda data: cp.asnumpy(hybrid.reconstruct(*data))
+    return methods
+
+
+def _acquire(methods, raw, bus, repeat, variant, rank_start, rank_stop):
+    """Time `repeat` consecutive ensembles per method, after one warm-up ensemble.
+
+    Returns the records of `run` and the warm-up maps by method.
+    """
+    # The channels are rescaled to a quarter of the int16 range, as a receive gain would set them.
+    scale = 2**13 / max(float(np.abs(part).max()) for array in raw for part in (array.real, array.imag))
+    host = []
+    for array in raw:
+        pinned = cupyx.empty_pinned((*array.shape, 2), np.int16)
+        np.rint(array.real * scale, out=pinned[..., 0], casting="unsafe")
+        np.rint(-array.imag * scale, out=pinned[..., 1], casting="unsafe")
+        host.append(pinned)
+    device = [cp.empty(array.shape, cp.int16) for array in host]
+    iq = tuple(cp.empty(array.shape, cp.complex64) for array in raw)
+    results, warm = {}, {}
+    for name, method in methods.items():
+        totals, uploads, filters = [], [], []
+        # One monitor per method: starting nvidia-smi between ensembles would let the GPU idle.
+        with monitor_gpu(bus) as samples:
+            for trial in range(repeat + 1):
+                cp.cuda.Stream.null.synchronize()
+                begin = perf_counter()
+                for source, target, out in zip(host, device, iq, strict=True):
+                    target.set(source)
+                    _iq_from_int16(target, out)
+                cp.cuda.Stream.null.synchronize()
+                uploaded = perf_counter()
+                filtered = _clutter_filter(iq, variant, rank_start, rank_stop)
+                cp.cuda.Stream.null.synchronize()
+                filtered_at = perf_counter()
+                volume = method(filtered)
+                end = perf_counter()
+                del filtered
+                if trial == 0:
+                    if not np.isfinite(volume).all():
+                        raise ValueError(f"Nonfinite output for {name}")
+                    warm[name] = volume
+                    continue
+                np.testing.assert_allclose(volume, warm[name], rtol=0.002, atol=0.002)
+                totals.append((end - begin) * 1e3)
+                uploads.append((uploaded - begin) * 1e3)
+                filters.append((filtered_at - uploaded) * 1e3)
+        results[name] = {
+            "trials_ms": totals,
+            "stages_ms": {"upload_ms": uploads, "filter_ms": filters},
+            TELEMETRY_KEY: samples,
+        }
+    return results, warm
+
+
 def _time(method, raw, variant, rank_start, rank_stop):
     """Run one method from host channels, returning its map and stage times in milliseconds."""
     cp.get_default_memory_pool().free_all_blocks()
@@ -69,14 +167,7 @@ def _time(method, raw, variant, rank_start, rank_stop):
     inputs = tuple(map(cp.asarray, raw))
     cp.cuda.Stream.null.synchronize()
     uploaded = perf_counter()
-    if variant.startswith("svd"):
-        filtered = svd_clutter_filter(
-            inputs, method="svd", precision=precision(variant), rank_start=rank_start, rank_stop=rank_stop
-        )
-    else:
-        filtered = apply_temporal_filter(
-            inputs, variant_basis(inputs, variant)[1], rank_start=rank_start, rank_stop=rank_stop
-        )
+    filtered = _clutter_filter(inputs, variant, rank_start, rank_stop)
     cp.cuda.Stream.null.synchronize()
     filtered_at = perf_counter()
     volume = method(filtered)
@@ -98,6 +189,7 @@ def run(
     *,
     family,
     variant,
+    mode,
     grid,
     elements,
     angles,
@@ -117,6 +209,8 @@ def run(
         One of `benchmarks.timing.SUITES`; "pipeline" is OPW.
     variant : str
         Clutter filter, one of `benchmarks.common.VARIANTS`.
+    mode : {"rebuild", "acquisition"}
+        Whether each trial rebuilds everything or continues an acquisition loop; see the module docstring.
     grid, elements, angles, frames : int
         Scene size, see `support.clutter_scene.clutter_scene`.
     repeat : int
@@ -140,36 +234,59 @@ def run(
     bus = cp.cuda.Device().pci_bus_id
     report = {
         "filter": variant,
+        "mode": mode,
         "sampling_mode": sampling_mode,
         "channel_shape": list(raw[0].shape),
         "rank_start": rank_start,
         "rank_stop": rank_stop,
     }
-    if family == "pipeline":
+    if mode == "acquisition":
+        methods = _acquisition_methods(family, scene, raw[0].shape, interpolation, frame_chunk)
+        results, warm = _acquire(methods, raw, bus, repeat, variant, rank_start, rank_stop)
+        if family == "pipeline":
+            record = results["opw"]
+            stages = record["stages_ms"]
+            trials = [
+                {"total_ms": total, "stages_ms": {"raw_h2d_ms": upload, "clutter_ms": filtering}}
+                for total, upload, filtering in zip(
+                    record["trials_ms"], stages["upload_ms"], stages["filter_ms"], strict=True
+                )
+            ]
+            return report | {
+                "interpolation": interpolation,
+                "grid": [len(v) for v in scene.grid],
+                "trials": trials,
+                TELEMETRY_KEY: record[TELEMETRY_KEY],
+            }
+    elif family == "pipeline":
         return (
             report
             | {"interpolation": interpolation}
             | _opw(raw, scene, bus, repeat, variant, rank_start, rank_stop, interpolation)
         )
-    methods = _methods(family, scene, interpolation, frame_chunk)
-    warm, results = {}, {name: {"trials_ms": [], "stages_ms": {"upload_ms": [], "filter_ms": []}} for name in methods}
-    order, rng = list(methods), Random(42)
-    for trial in range(repeat + 1):
-        rng.shuffle(order)
-        for name in order:
-            with monitor_gpu(bus) as samples:
-                volume, (total, upload, filtering) = _time(methods[name], raw, variant, rank_start, rank_stop)
-            if trial == 0:
-                if not np.isfinite(volume).all():
-                    raise ValueError(f"Nonfinite {family} output for {name}")
-                warm[name] = volume
-                continue
-            np.testing.assert_allclose(volume, warm[name], rtol=0.002, atol=0.002)
-            record = results[name]
-            record["trials_ms"].append(total)
-            record["stages_ms"]["upload_ms"].append(upload)
-            record["stages_ms"]["filter_ms"].append(filtering)
-            record.setdefault(TELEMETRY_KEY, []).extend(samples)
+    else:
+        methods = _methods(family, scene, interpolation, frame_chunk)
+        warm, results = (
+            {},
+            {name: {"trials_ms": [], "stages_ms": {"upload_ms": [], "filter_ms": []}} for name in methods},
+        )
+        order, rng = list(methods), Random(42)
+        for trial in range(repeat + 1):
+            rng.shuffle(order)
+            for name in order:
+                with monitor_gpu(bus) as samples:
+                    volume, (total, upload, filtering) = _time(methods[name], raw, variant, rank_start, rank_stop)
+                if trial == 0:
+                    if not np.isfinite(volume).all():
+                        raise ValueError(f"Nonfinite {family} output for {name}")
+                    warm[name] = volume
+                    continue
+                np.testing.assert_allclose(volume, warm[name], rtol=0.002, atol=0.002)
+                record = results[name]
+                record["trials_ms"].append(total)
+                record["stages_ms"]["upload_ms"].append(upload)
+                record["stages_ms"]["filter_ms"].append(filtering)
+                record.setdefault(TELEMETRY_KEY, []).extend(samples)
     for name, record in results.items():
         record["median_ms"] = median(record["trials_ms"])
         if family == "dmas":

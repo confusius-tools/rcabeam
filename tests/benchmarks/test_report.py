@@ -88,8 +88,8 @@ def _render(report):
 def test_render_shows_one_table_with_environment_and_errors():
     text = _render(_report())
     assert "Test GPU" in text and "commit abc1234" in text
-    assert text.count("Full pipeline with SVD single channel filtering") == 1
-    assert "1,400 (1,300-1,500)" in text
+    assert text.count("Full pipeline with SVD single channel filtering, rebuilt every trial") == 1
+    assert "1,400" in text and "1,500" in text and "Worst ms" in text
     assert "10.9%" in text and "ref" in text and "Target: 200 frames per 400 ms" in text
     assert "response (DMAS)" in text
     assert "{" not in text and "nan" not in text.lower()
@@ -98,7 +98,23 @@ def test_render_shows_one_table_with_environment_and_errors():
 def test_render_survives_narrow_terminals():
     output = io.StringIO()
     report_module.render(Console(file=output, width=80, color_system=None), _report())
-    assert "1,400 (1,300-1,500)" in output.getvalue()  # Numbers are never truncated; method names wrap instead.
+    assert (
+        "1,400" in output.getvalue() and "1,500" in output.getvalue()
+    )  # Numbers are never truncated; method names wrap instead.
+
+
+def test_matrix_marks_each_method_and_filter_against_the_budget():
+    reports = []
+    for mode, variant, scale in (("rebuild", "svd-single", 1.0), ("acquisition", "evd-mixed", 0.2)):
+        report = _report(scale)
+        report["workload"] |= dict(filter=variant, mode=mode)
+        reports.append(report)
+    output = io.StringIO()
+    report_module.matrix(Console(file=output, width=200, color_system=None), reports)
+    text = " ".join(output.getvalue().split())  # Titles wrap to the width of their table.
+    assert "rebuilt every trial" in text and "acquisition loop" in text
+    assert "SVD single" in text and "EVD mixed" in text
+    assert "1,400 / 1,500" in text and "280 / 300" in text and "400 ms" in text
 
 
 def test_warnings_flag_throttling_foreign_processes_and_dirty_trees():

@@ -58,7 +58,7 @@ def test_settings_are_routed_and_one_report_written(calls, tmp_path, capsys):
         interpolation="linear",
         frame_chunk=9,
     )
-    assert calls == [dict(expected, family=family, variant="svd-single") for family in timing.SUITES]
+    assert calls == [dict(expected, family=family, variant="svd-single", mode="rebuild") for family in timing.SUITES]
     assert json.loads(path.read_text()) == report
     assert report["targets"] == timing.TARGETS
     assert '"suites"' not in capsys.readouterr().out
@@ -97,17 +97,28 @@ def test_strict_report_rejects_nonfinite_details(monkeypatch, tmp_path):
     assert not path.exists()
 
 
-def test_real_gpu_mixed_precision_filter(monkeypatch):
+@pytest.mark.parametrize("mode", ["rebuild", "acquisition"])
+def test_real_gpu_mixed_precision_filter(monkeypatch, mode):
     pytest.importorskip("cupy")
     pytest.importorskip("rcabeam._cuda_impl")
     from benchmarks import clutter_pipeline, families
 
     for module in (clutter_pipeline, families):
         monkeypatch.setattr(module, "monitor_gpu", lambda bus: nullcontext([]))
-    args = "--grid 3 --elements 4 --angles 2 --frames 7 --repeat 1 --rank-start 2 --filter evd-mixed"
+    args = f"--grid 3 --elements 4 --angles 2 --frames 8 --repeat 2 --rank-start 2 --filter evd-mixed --mode {mode}"
     report = timing.main(args.split())
-    assert all(suite["filter"] == "evd-mixed" for suite in report["suites"].values())
+    assert all(suite["filter"] == "evd-mixed" and suite["mode"] == mode for suite in report["suites"].values())
+    assert all(len(row["samples_ms"]) == 2 for row in report["rows"])
     assert len(report["rows"]) == 6 and all(row["status"] == "ok" and row["samples_ms"] for row in report["rows"])
+
+
+def test_sweep_runs_missing_cases_and_reuses_saved_reports(calls, tmp_path):
+    reports = timing.main(["--sweep", str(tmp_path)])
+    assert len(reports) == 12 and len(calls) == 12 * len(timing.SUITES)
+    assert {(kw["variant"], kw["mode"]) for kw in calls} == {
+        (variant, mode) for variant in timing.VARIANTS for mode in timing.MODE_LABELS
+    }
+    assert timing.main(["--sweep", str(tmp_path)]) == reports and len(calls) == 12 * len(timing.SUITES)
 
 
 def test_real_gpu_all_suites(monkeypatch, tmp_path):
@@ -157,6 +168,7 @@ def test_pipeline_beamforms_with_the_requested_interpolation(monkeypatch):
         suite = families.run(
             family="pipeline",
             variant="svd-single",
+            mode="rebuild",
             grid=3,
             elements=4,
             angles=2,
