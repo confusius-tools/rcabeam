@@ -375,36 +375,52 @@ void pack_opw_channels_int16(
     check_cuda(cudaStreamSynchronize(nullptr));
 }
 
-void opw_from_packed(
+// Beamform packed channels into resident device buffers, allocating nothing.
+// signal (OPW IQ), weights and scratch (St-SW) may be None when the method does
+// not use them. The tile sizes match ensemble_from_channels.
+void ensemble_from_packed(
     nb::ndarray<const unsigned char, nb::ndim<1>, nb::c_contig> rc,
     nb::ndarray<const unsigned char, nb::ndim<1>, nb::c_contig> cr,
     Coords scan, FloatIn1 xe, FloatIn1 ye, FloatIn1 angles, FloatIn1 starts,
     nb::ndarray<float, nb::shape<-1,2>, nb::c_contig> pd,
-    ComplexOut2 signal,
+    ComplexOut2 signal, FloatOut1 weights,
+    nb::ndarray<unsigned char, nb::ndim<1>, nb::c_contig> scratch,
     nb::ndarray<unsigned char, nb::ndim<1>, nb::c_contig> geometry_workspace,
     size_t ns, size_t nc, size_t na, size_t nt,
-    float c, float fs, float fd, float fn, bool half_storage, int interpolation
+    float c, float fs, float fd, float fn, int method, int k, bool half_storage, int interpolation
 ) {
     require_interpolation(interpolation);
-    size_t nv=scan.shape(0), tile=nv<16384 ? nv:16384;
+    if (method<0 || method>4 || (half_storage && method!=0))
+        throw std::invalid_argument("invalid packed method or storage");
+    size_t nv=scan.shape(0), limit=(method==3 || method==4) ? 4096:16384, tile=nv<limit ? nv:limit;
     if (ns<2 || !nc || !na || !nt || !nv || overflows(ns,nc,na,nt,sizeof(complex64)))
         throw std::invalid_argument("invalid packed dimensions");
+    if (method==4 && (k<2 || k>4 || na<static_cast<size_t>(k)))
+        throw std::invalid_argument("St-SW needs 2<=k<=4 and at least k angles");
     size_t bytes=ns*nc*na*nt*(half_storage ? 4:8);
     if (rc.nbytes()!=bytes || cr.nbytes()!=bytes || xe.size()!=nc || ye.size()!=nc ||
         angles.size()!=na || starts.size()!=na || pd.shape(0)!=nv ||
-        signal.shape(0)!=nv || signal.shape(1)!=nt || geometry_workspace.nbytes()!=2*tile*(nc+na)*sizeof(float4))
+        (signal.is_valid() && (method!=0 || signal.shape(0)!=nv || signal.shape(1)!=nt)) ||
+        (method==4) != weights.is_valid() || (method==4) != scratch.is_valid() ||
+        (method==4 && (weights.size()!=nv || scratch.nbytes()!=tile*k*k*nt*sizeof(complex64))) ||
+        geometry_workspace.nbytes()!=2*tile*(nc+na)*sizeof(float4))
         throw std::invalid_argument("invalid resident buffer shapes");
     int device; check_cuda(cudaGetDevice(&device));
     require_current_device(rc,device); require_current_device(cr,device);
     require_current_device(scan,device); require_current_device(xe,device); require_current_device(ye,device);
     require_current_device(angles,device); require_current_device(starts,device);
-    require_current_device(pd,device); require_current_device(signal,device); require_current_device(geometry_workspace,device);
+    require_current_device(pd,device); require_current_device(geometry_workspace,device);
+    if (signal.is_valid()) require_current_device(signal,device);
+    if (method==4) { require_current_device(weights,device); require_current_device(scratch,device); }
+    complex64* di=signal.is_valid() ? signal.data() : nullptr;
+    float* dw=method==4 ? weights.data() : nullptr;
+    void* ds=method==4 ? scratch.data() : nullptr;
     for (size_t start=0; start<nv; start+=tile) {
         size_t count=nv-start<tile ? nv-start:tile;
         if (half_storage) {
-            check_status(rcabeam_opw_fp16_device(rc.data(),cr.data(),scan.data()+3*start,xe.data(),ye.data(),angles.data(),starts.data(),pd.data()+2*start,signal.data()+start*nt,geometry_workspace.data(),ns,nc,na,nt,count,c,fs,fd,fn,interpolation));
+            check_status(rcabeam_opw_fp16_device(rc.data(),cr.data(),scan.data()+3*start,xe.data(),ye.data(),angles.data(),starts.data(),pd.data()+2*start,di ? di+start*nt:nullptr,geometry_workspace.data(),ns,nc,na,nt,count,c,fs,fd,fn,interpolation));
         } else {
-            check_status(rcabeam_ensemble_device(rc.data(),cr.data(),scan.data()+3*start,xe.data(),ye.data(),angles.data(),starts.data(),pd.data()+2*start,signal.data()+start*nt,nullptr,nullptr,geometry_workspace.data(),ns,nc,na,nt,count,c,fs,fd,fn,0,2,interpolation));
+            check_status(rcabeam_ensemble_device(rc.data(),cr.data(),scan.data()+3*start,xe.data(),ye.data(),angles.data(),starts.data(),pd.data()+2*start,di ? di+start*nt:nullptr,dw ? dw+start:nullptr,ds,geometry_workspace.data(),ns,nc,na,nt,count,c,fs,fd,fn,method,k,interpolation));
         }
     }
     check_cuda(cudaStreamSynchronize(nullptr));
@@ -417,11 +433,12 @@ NB_MODULE(_cuda_impl, m) {
         "range_error"_a.noconvert(), "half_storage"_a);
     m.def("pack_opw_channels_int16", &pack_opw_channels_int16, nb::call_guard<nb::gil_scoped_release>(),
         "rc"_a.noconvert(), "cr"_a.noconvert(), "packed_rc"_a.noconvert(), "packed_cr"_a.noconvert());
-    m.def("opw_from_packed", &opw_from_packed, nb::call_guard<nb::gil_scoped_release>(),
+    m.def("ensemble_from_packed", &ensemble_from_packed, nb::call_guard<nb::gil_scoped_release>(),
         "rc"_a.noconvert(), "cr"_a.noconvert(), "scan"_a.noconvert(), "xe"_a.noconvert(), "ye"_a.noconvert(),
-        "angles"_a.noconvert(), "starts"_a.noconvert(), "pd"_a.noconvert(), "signal"_a.noconvert(),
+        "angles"_a.noconvert(), "starts"_a.noconvert(), "pd"_a.noconvert(), "signal"_a.noconvert().none(),
+        "weights"_a.noconvert().none(), "scratch"_a.noconvert().none(),
         "geometry_workspace"_a.noconvert(), "ns"_a, "nc"_a, "na"_a, "nt"_a,
-        "c"_a, "fs"_a, "fd"_a, "fn"_a, "half_storage"_a, "interpolation"_a);
+        "c"_a, "fs"_a, "fd"_a, "fn"_a, "method"_a, "k"_a, "half_storage"_a, "interpolation"_a);
     m.def("ensemble_from_channels", &ensemble_from_channels, nb::call_guard<nb::gil_scoped_release>(),
         "rc"_a.noconvert(), "cr"_a.noconvert(), "scan"_a.noconvert(), "xe"_a.noconvert(), "ye"_a.noconvert(),
         "angles"_a.noconvert(), "starts"_a.noconvert(), "pd"_a.noconvert(), "signal"_a.noconvert(), "weights"_a.noconvert(),

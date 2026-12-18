@@ -164,7 +164,7 @@ def test_pipeline_beamforms_with_the_requested_interpolation(monkeypatch):
     from benchmarks import clutter_pipeline, families
 
     monkeypatch.setattr(clutter_pipeline, "monitor_gpu", lambda bus: nullcontext([]))
-    with patch.object(clutter_pipeline, "OpwWorkspace", wraps=clutter_pipeline.OpwWorkspace) as workspace:
+    with patch.object(clutter_pipeline, "EnsembleWorkspace", wraps=clutter_pipeline.EnsembleWorkspace) as workspace:
         suite = families.run(
             family="pipeline",
             variant="svd-single",

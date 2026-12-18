@@ -12,7 +12,7 @@ import numpy as np
 
 from benchmarks.common import VARIANTS, eigen_precision, failed, gram_precision, power, precision, relative_l2
 from rcabeam.clutter import _rank_interval
-from rcabeam.gpu import OpwWorkspace
+from rcabeam.gpu import EnsembleWorkspace
 from rcabeam.gpu_clutter import _mean_power, apply_temporal_filter, filtered_power, svd_reference, temporal_basis
 from support import probe
 from support.gpu_monitor import TELEMETRY_KEY, monitor_gpu
@@ -108,25 +108,28 @@ def _filtered_opw(
             gpu, values, basis = filter_data(gpu, power_only=False)
             pool.free_all_blocks()
             mark("clutter_seconds")
-        workspace = OpwWorkspace(
-            raw[0].shape, scene.angles, probe.T_START_S, scene.grid, scene.geom, interpolation=interpolation
+        workspace = EnsembleWorkspace(
+            raw[0].shape,
+            scene.angles,
+            probe.T_START_S,
+            scene.grid,
+            scene.geom,
+            keep_iq=domain == "beamformed",
+            interpolation=interpolation,
         )
         mark("workspace_seconds")
         workspace.pack(gpu[0], gpu[1])
         mark("packing_seconds")
-        iq = workspace.reconstruct()
+        pd = workspace.reconstruct()
+        iq = workspace.iq if domain == "beamformed" else None
         del workspace, gpu
         pool.free_all_blocks()
         mark("beamforming_seconds")
-        if domain == "beamformed":
+        if iq is not None:
             pd, values, basis = filter_data(iq, power_only=True)
             del iq
             pool.free_all_blocks()
             mark("clutter_seconds")
-        else:
-            pd = _mean_power(iq, axis=-1)
-            del iq
-            mark("power_seconds")
         host = cp.asnumpy(pd)
         del pd
         mark("pd_d2h_seconds")

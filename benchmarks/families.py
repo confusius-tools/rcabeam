@@ -5,7 +5,7 @@ the kernels and gives the reference output that later trials must reproduce.
 
 The "rebuild" mode uploads complex64 channels and rebuilds every buffer in each trial. The
 "acquisition" mode processes consecutive ensembles as an acquisition loop would: int16 (I, Q) from
-pinned host memory, with the device buffers and the workspaces that exist kept between ensembles.
+pinned host memory, with the device buffers and the workspaces kept between ensembles.
 """
 
 from random import Random
@@ -19,8 +19,8 @@ import numpy as np
 from benchmarks.clutter_pipeline import timed_filtered_opw, variant_basis
 from benchmarks.common import failed, precision, relative_l2
 from rcabeam.dmas.hybrid import HybridDmasWorkspace
-from rcabeam.gpu import OpwWorkspace
-from rcabeam.gpu_clutter import _mean_power, apply_temporal_filter, svd_clutter_filter
+from rcabeam.gpu import EnsembleWorkspace
+from rcabeam.gpu_clutter import apply_temporal_filter, svd_clutter_filter
 from support import probe
 from support.clutter_scene import clutter_scene
 from support.gpu_monitor import TELEMETRY_KEY, monitor_gpu
@@ -87,25 +87,31 @@ def _clutter_filter(inputs, variant, rank_start, rank_stop):
 
 
 def _acquisition_methods(family, scene, shape, interpolation, frame_chunk):
-    """As `_methods`, plus OPW, with the OPW and hybrid DMAS workspaces built once.
+    """As `_methods`, plus OPW, with every workspace built once."""
 
-    The other methods have no persistent workspace, so they allocate in every ensemble.
-    """
-    if family == "pipeline":
-        opw = OpwWorkspace(shape, scene.angles, probe.T_START_S, scene.grid, scene.geom, interpolation=interpolation)
+    def persistent(method):
+        workspace = EnsembleWorkspace(
+            shape, scene.angles, probe.T_START_S, scene.grid, scene.geom, method=method, interpolation=interpolation
+        )
 
         def reconstruct(data):
-            opw.pack(*data)
-            return cp.asnumpy(_mean_power(opw.reconstruct(), axis=-1))
+            workspace.pack(*data)
+            return cp.asnumpy(workspace.reconstruct())
 
-        return {"opw": reconstruct}
-    methods = _methods(family, scene, interpolation, frame_chunk)
+        return reconstruct
+
+    if family == "pipeline":
+        return {"opw": persistent("opw")}
+    if family == "xdoppler-rc-fmas":
+        return {"xdoppler": persistent("xdoppler"), "rc_fmas": persistent("rc_fmas")}
+    if family == "st-sw":
+        return {"conventional": persistent("st_sw")}
     if family == "dmas":
         hybrid = HybridDmasWorkspace(
             shape, scene.angles, probe.T_START_S, scene.grid, scene.geom, frame_chunk=frame_chunk
         )
-        methods["hybrid"] = lambda data: cp.asnumpy(hybrid.reconstruct(*data))
-    return methods
+        return {"conventional": persistent("dmas"), "hybrid": lambda data: cp.asnumpy(hybrid.reconstruct(*data))}
+    raise ValueError(f"Unknown method family {family}")
 
 
 def _acquire(methods, raw, bus, repeat, variant, rank_start, rank_stop):

@@ -155,17 +155,18 @@ def test_fp16_opw_matches_fp32_within_storage_error(mode, random_iq):
 @pytest.mark.cuda_extension
 def test_workspace_uses_the_requested_mode(random_iq):
     cp = pytest.importorskip("cupy")
-    from rcabeam.gpu import OpwWorkspace
+    from rcabeam.gpu import EnsembleWorkspace
 
     r, q, angles, starts, grid, geom = scene = _scene(random_iq, 4)
     for mode in MODES:
-        workspace = OpwWorkspace(r.shape, angles, starts, grid, geom, interpolation=mode)
+        workspace = EnsembleWorkspace(r.shape, angles, starts, grid, geom, keep_iq=True, interpolation=mode)
         workspace.pack(cp.asarray(r), cp.asarray(q))
+        workspace.reconstruct()
         np.testing.assert_allclose(
-            cp.asnumpy(workspace.reconstruct()), beamform_ensemble(*scene, interpolation=mode), rtol=1e-4, atol=1e-4
+            cp.asnumpy(workspace.iq), beamform_ensemble(*scene, interpolation=mode), rtol=1e-4, atol=1e-4
         )
     with pytest.raises(ValueError, match="interpolation"):
-        OpwWorkspace(r.shape, angles, starts, grid, geom, interpolation="sinc")  # ty: ignore[invalid-argument-type]
+        EnsembleWorkspace(r.shape, angles, starts, grid, geom, interpolation="sinc")  # ty: ignore[invalid-argument-type]
 
 
 def test_hybrid_dmas_only_supports_linear(random_iq):
