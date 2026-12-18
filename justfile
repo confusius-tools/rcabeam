@@ -70,10 +70,6 @@ validate-interpolation *args:
 validate-ball *args:
     uv run --no-sync python -m validation.spinning_ball {{args}}
 
-# Compare Cross-BTI and FMAS-BTI with the published RCA-BTI methods.
-compare-bti *args:
-    uv run --no-sync python -m validation.bti_compare {{args}}
-
 # Aliases
 alias d := docs
 alias cd := clean-docs

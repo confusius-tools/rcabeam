@@ -42,12 +42,6 @@ imported from their submodule.
 
     Kasai and XDoppler axial velocity estimators.
 
-- **[:lucide-waypoints: Backscatter Tensor Imaging](bti.md)**
-
-    ---
-
-    Cross-BTI and FMAS-BTI coherence maps and fiber orientation.
-
 - **[:lucide-cpu: GPU Workspace](gpu.md)**
 
     ---

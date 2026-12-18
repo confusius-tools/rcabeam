@@ -18,7 +18,6 @@ with Python bindings, and NumPy references for each of them.
 - **Clutter filtering**: temporal SVD filters on the CPU and the GPU, for beamformed IQ
   or channel data.
 - **Velocity**: axial velocity with the Kasai and XDoppler estimators.
-- **Backscatter tensor imaging**: fiber orientation with Cross-BTI and FMAS-BTI.
 - **Performance**: reusable GPU buffers, int16 and float16 input, and a C API.
 
 ## Installation

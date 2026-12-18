@@ -72,12 +72,6 @@ runs a complete example on a simulated scatterer.
 
     Axial velocity with the Kasai and XDoppler estimators.
 
--   [:lucide-waypoints:{ .lg .middle } **Backscatter Tensor Imaging**](api/bti.md)
-
-    ---
-
-    Fiber orientation from RC and CR channel data, with Cross-BTI and FMAS-BTI.
-
 -   [:lucide-cpu:{ .lg .middle } **Performance**](api/gpu.md)
 
     ---
