@@ -114,11 +114,11 @@ def test_real_gpu_mixed_precision_filter(monkeypatch, mode):
 
 def test_sweep_runs_missing_cases_and_reuses_saved_reports(calls, tmp_path):
     reports = timing.main(["--sweep", str(tmp_path)])
-    assert len(reports) == 12 and len(calls) == 12 * len(timing.SUITES)
+    assert len(reports) == 10 and len(calls) == 10 * len(timing.SUITES)
     assert {(kw["variant"], kw["mode"]) for kw in calls} == {
         (variant, mode) for variant in timing.VARIANTS for mode in timing.MODE_LABELS
     }
-    assert timing.main(["--sweep", str(tmp_path)]) == reports and len(calls) == 12 * len(timing.SUITES)
+    assert timing.main(["--sweep", str(tmp_path)]) == reports and len(calls) == 10 * len(timing.SUITES)
 
 
 def test_real_gpu_all_suites(monkeypatch, tmp_path):

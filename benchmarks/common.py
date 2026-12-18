@@ -22,7 +22,6 @@ _VARIANTS = {
     "svd-single": ("SVD single", _SINGLE, _SINGLE, _SINGLE),
     "evd-double": ("EVD double", _DOUBLE, _DOUBLE, _DOUBLE),
     "evd-single": ("EVD single", _SINGLE, _SINGLE, _SINGLE),
-    "evd-mixed-double": ("EVD mixed, double projection", _SINGLE, _DOUBLE, _DOUBLE),
     "evd-mixed": ("EVD mixed", _SINGLE, _DOUBLE, _SINGLE),
 }
 VARIANTS = tuple(_VARIANTS)

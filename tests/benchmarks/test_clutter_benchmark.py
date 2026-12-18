@@ -48,7 +48,7 @@ def test_small_gpu_run(monkeypatch, capsys, frames):
     report = clutter.run(
         grid=3, elements=4, angles=2, frames=frames, repeat=1, rank_start=2, rank_stop=12 if frames == 16 else frames
     )
-    assert len(report["filtered"]) == 12
+    assert len(report["filtered"]) == 10
     for case in report["filtered"].values():
         assert "skipped" not in case
         assert len(case["trials"]) == 1
@@ -107,7 +107,7 @@ def test_memory_skip_without_fallback(monkeypatch):
     result = _compare(monkeypatch, run, repeat=2)
     for domain in ("channel", "beamformed"):
         assert "GPU memory" in result[f"{domain}/svd-double"]["skipped"]
-        for variant in ("svd-single", "evd-double", "evd-single", "evd-mixed-double", "evd-mixed"):
+        for variant in ("svd-single", "evd-double", "evd-single", "evd-mixed"):
             assert len(result[f"{domain}/{variant}"]["trials"]) == 2
             assert "pd_error_vs_svd_double" not in result[f"{domain}/{variant}"]
             assert calls.count((domain, variant)) == 3
@@ -118,7 +118,6 @@ def test_memory_skip_without_fallback(monkeypatch):
 @pytest.mark.parametrize(
     "outcome,variant64",
     [(o, v) for o in ("inaccurate", "numerical") for v in ("svd-single", "evd-single", "evd-mixed")]
-    + [("numerical", "evd-mixed-double")],
 )
 def test_complex64_precision_loss_is_reported_without_fallback(monkeypatch, outcome, variant64):
     calls = []

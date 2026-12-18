@@ -62,7 +62,7 @@ def test_accuracy_metrics_use_one_mixture_basis_and_original_t(input_dtype, monk
         monkeypatch.setattr(backend, name, spy)
     records = accuracy.evaluate(parts, input_dtype=input_dtype, metadata={"seed": 42})
     assert [record["retained_k"] for record in records] == [13, 5]
-    assert calls.count("svd_reference") == 4 and calls.count("temporal_basis") == 8
+    assert calls.count("svd_reference") == 4 and calls.count("temporal_basis") == 6
     for record in records:
         assert record["input_mixing_roundoff_over_blood"] >= 0
         np.testing.assert_allclose(record["measured_tissue_blood_ratio"], 10, rtol=1e-6)
@@ -123,7 +123,7 @@ def test_numerical_failures_are_records_not_precision_fallback(monkeypatch, fail
         assert result["gram_diagnostics"]["test_marker"] == 1
         assert all(
             "metrics" in record["variants"][name]
-            for name in ("svd-double", "svd-single", "evd-double", "evd-mixed-double", "evd-mixed")
+            for name in ("svd-double", "svd-single", "evd-double", "evd-mixed")
         )
 
 
