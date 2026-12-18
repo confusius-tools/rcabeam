@@ -28,7 +28,7 @@
         
       
       
-      <link rel="icon" href="../../../shared-assets/023854c43fc4b25b795ee4951c8019e3de0593ffeb6f918b5d1f2a9b47a57cfe.png">
+      <link rel="icon" href="../../assets/images/favicon.png">
       <meta name="generator" content="zensical-0.1.5">
     
     
@@ -1613,14 +1613,16 @@ on a focused target at every depth.</p>
 
         <p>Faster approximate DMAS-CCF-ACF on the GPU.</p>
 <p>Channels are delayed through tables at half-sample steps. The per-angle sums, used
-by the ACF, are beamformed on one reference plane per aperture at the center of
-the grid, interpolated in depth with cubic splines and mapped to the other planes
-with the two-stage row-column method of Præsius, Jørgensen and Jensen,
+by the ACF, are beamformed on three reference planes per aperture, interpolated in
+depth with cubic splines and mapped from the nearest reference plane to the other
+planes with the two-stage row-column method of Præsius, Jørgensen and Jensen,
 "Real-Time Full-Volume Row-Column Imaging", IEEE TUFFC 72(1), 2025,
 https://doi.org/10.1109/TUFFC.2024.3509683. That mapping was derived for
-diverging waves; with plane waves it loses accuracy away from the reference plane
-(about 0.3 wavelengths of path error at 15 MHz and ±4 mm), which adds to this
-method's error. Experimental: not validated on acquired data.</p>
+diverging waves; with plane waves it leaves a path error on the off-axis channels
+that grows linearly with the distance to the reference plane, about
+<code>distance * tan(angle / 2) / (8 * fnumber**2)</code>. One central plane gives about 0.3
+wavelengths at 15 MHz and ±4 mm; three planes cut the distance, and the error, to a
+third. Experimental: not validated on acquired data.</p>
 
 
 
@@ -1862,7 +1864,7 @@ but the reconstruction is slower.</p>
               <code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError">ValueError</a></code>
             –
           <div class="doc-md-description">
-            <p>An input shape differs from <code>channel_shape</code>.</p>
+            <p>An input shape differs from <code>channel_shape</code>, or an input is not complex64.</p>
           </div>
         </li>
     </ul>
