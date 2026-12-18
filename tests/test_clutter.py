@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from rcabeam import RCAGeometry, power_doppler, simulate_point, svd_clutter_filter, temporal_basis
-from rcabeam.clutter import fast_time_window
+from rcabeam.clutter import _cut_error_estimate, fast_time_window
 
 
 @pytest.mark.parametrize("method", ["svd", "gram"])
@@ -200,3 +200,12 @@ def test_fast_time_window_bounds_every_sample_with_per_angle_starts(config):
     assert window.start <= first and window.stop > last
     # The bound is not loose by more than a few samples.
     assert first - window.start <= 4 and window.stop - 1 - last <= 4
+
+
+def test_cut_error_estimate_uses_the_smallest_gap_inside_the_spectrum():
+    values = np.array([4.0, 2.0, 1.0, 0.5])  # Eigenvalues 16, 4, 1 and 0.25.
+    assert _cut_error_estimate(values, 1, 4, "complex64") == pytest.approx(np.finfo(np.float32).eps * 16 / 12)
+    assert _cut_error_estimate(values, 2, 3, "complex128") == pytest.approx(np.finfo(np.float64).eps * 16 / 0.75)
+    assert _cut_error_estimate(values, 0, 4, "complex64") is None
+    assert _cut_error_estimate(np.array([2.0, 1.0, 1.0]), 2, 3, "complex64") == np.inf
+    assert _cut_error_estimate(np.zeros(3), 1, 3, "complex64") == 0

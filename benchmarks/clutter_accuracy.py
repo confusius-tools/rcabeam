@@ -14,6 +14,7 @@ from rich.console import Console
 from rich.table import Table
 
 from benchmarks.common import VARIANTS, eigen_precision, gram_precision, label, power, precision, relative_l2
+from rcabeam.clutter import _cut_error_estimate
 from support.clutter_scene import ClutterScene, blood_weights
 
 RATIOS = (10.0, 1e3, 1e5, 1e7)  # Tissue-to-blood Frobenius norm ratios.
@@ -72,34 +73,6 @@ def components(rows, frames, seed, ratio, gap=None):
     return result
 
 
-def cut_error_estimate(values, start, stop, gram_precision):
-    """Gram roundoff over the eigenvalue gap at the cuts, from the computed singular values.
-
-    ``eps * lambda_0 / min(lambda_{c-1} - lambda_c)`` over the cuts ``c`` inside the spectrum: the
-    Davis-Kahan bound on the rotation of the kept subspace, without its constant, which the
-    accuracy sweep calibrates.
-
-    Parameters
-    ----------
-    values : numpy.ndarray
-        Descending singular values, as `rcabeam.gpu_clutter.temporal_basis` returns them.
-    start, stop : int
-        Kept interval of modes.
-    gram_precision : str
-        Precision of the Gram matrix, complex64 or complex128.
-
-    Returns
-    -------
-    float or None
-        The estimate; None without a cut inside the spectrum or with a zero gap.
-    """
-    eigenvalues = np.asarray(values, np.float64) ** 2
-    gaps = [eigenvalues[cut - 1] - eigenvalues[cut] for cut in (start, stop) if 0 < cut < len(eigenvalues)]
-    if not gaps or min(gaps) <= 0:
-        return None
-    return float(np.finfo(np.dtype(gram_precision)).eps * eigenvalues[0] / min(gaps))
-
-
 def _filter_on_gpu(variant, gpu, gpu_parts, start, stop, diagnostics):
     """Filter the mixture and, with the same basis, each component."""
     import cupy as cp
@@ -112,7 +85,9 @@ def _filter_on_gpu(variant, gpu, gpu_parts, start, stop, diagnostics):
         values, basis = temporal_basis(
             gpu, precision=eigen_precision(variant), gram_precision=gram_precision(variant), diagnostics=diagnostics
         )
-        diagnostics["cut_error_estimate"] = cut_error_estimate(cp.asnumpy(values), start, stop, gram_precision(variant))
+        estimate = _cut_error_estimate(cp.asnumpy(values), start, stop, gram_precision(variant))
+        # Strict JSON has no infinity; None also marks a cut between equal eigenvalues.
+        diagnostics["cut_error_estimate"] = None if estimate is None or np.isinf(estimate) else estimate
         basis = basis.astype(precision(variant), copy=False)
         filtered = apply_temporal_filter(gpu, basis, rank_start=start, rank_stop=stop)
     probes = {

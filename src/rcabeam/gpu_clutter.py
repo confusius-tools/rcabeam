@@ -1,5 +1,6 @@
 """Temporal SVD clutter filtering of CuPy arrays on the GPU (requires the `gpu` extra)."""
 
+import warnings
 from time import perf_counter
 from typing import Literal
 
@@ -8,9 +9,12 @@ import numpy as np
 from cupy_backends.cuda.libs import cusolver
 from cupyx import errstate
 
-from rcabeam.clutter import _ROW_CHUNK, Solver, _rank_interval
+from rcabeam.clutter import _ROW_CHUNK, Solver, _cut_error_estimate, _rank_interval
 
 IQ = cp.ndarray | tuple[cp.ndarray, ...]
+# Cut-error estimate above which `svd_clutter_filter` warns: in the accuracy sweep of
+# benchmarks/clutter_accuracy.py, power Doppler errors above 1e-2 start between 1e-2 and 1.
+_CUT_ERROR_WARNING = 0.1
 _mean_power = cp.ReductionKernel(
     "T x",
     "float64 y",
@@ -443,11 +447,25 @@ def svd_clutter_filter(
     -------
     cupy.ndarray or tuple of cupy.ndarray
         Filtered IQ in the shape and dtype of the input.
+
+    Warns
+    -----
+    RuntimeWarning
+        With ``gram``, when the eigenvalue gap at a rank cut is too small for the roundoff of
+        the Gram matrix in ``precision`` to keep the right subspace.
     """
     if method == "svd":
         return svd_reference(iq, rank_start=rank_start, rank_stop=rank_stop, precision=precision)[0]
     arrays = _inputs(iq)
     start, stop = _rank_interval(arrays[0].shape[-1], rank_start, rank_stop)
-    _, basis = _temporal_basis(arrays, method, precision)
+    values, basis = _temporal_basis(arrays, method, precision)
+    estimate = _cut_error_estimate(cp.asnumpy(values), start, stop, precision)
+    if estimate is not None and estimate > _CUT_ERROR_WARNING:
+        warnings.warn(
+            f"The Gram eigenvalue gap at the rank cut is too small for {precision} (estimated subspace error "
+            f"{estimate:.2g}); the filter may leak clutter or remove blood. Use complex128 or method='svd'.",
+            RuntimeWarning,
+            stacklevel=2,
+        )
     result = _apply_temporal_filter(arrays, basis, start, stop)
     return result if isinstance(iq, tuple) else result[0]

@@ -1,5 +1,7 @@
 """GPU filters agree with independent complex128 NumPy references."""
 
+import warnings
+
 import numpy as np
 import pytest
 
@@ -164,8 +166,11 @@ def test_residual_power_does_not_subtract_large_energies():
 def test_gram64_can_lose_weak_modes_despite_finite_scaled_input(matrix_with_spectrum):
     host, _, _ = matrix_with_spectrum(np.array([1e5, 2, 1, 0.3, 0.1, 0.01]), rows=24, seed=17)
     expected = reference_filter(host, rank_start=1, rank_stop=5)
-    precise = cp.asnumpy(svd_clutter_filter(cp.asarray(host), rank_start=1, rank_stop=5))
-    approximate = cp.asnumpy(svd_clutter_filter(cp.asarray(host), rank_start=1, rank_stop=5, precision="complex64"))
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        precise = cp.asnumpy(svd_clutter_filter(cp.asarray(host), rank_start=1, rank_stop=5))
+    with pytest.warns(RuntimeWarning, match="eigenvalue gap"):
+        approximate = cp.asnumpy(svd_clutter_filter(cp.asarray(host), rank_start=1, rank_stop=5, precision="complex64"))
     assert np.linalg.norm(precise - expected) / np.linalg.norm(expected) < 1e-5
     # Scaling prevents overflow, not the squared-condition-number precision loss.
     gram_error = np.linalg.norm(approximate - expected) / np.linalg.norm(expected)

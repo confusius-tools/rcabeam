@@ -75,6 +75,38 @@ def temporal_basis(iq: np.ndarray, *, method: Solver = "svd") -> tuple[np.ndarra
     return _basis(_matrix(iq), method)
 
 
+def _cut_error_estimate(values: np.ndarray, start: int, stop: int, precision: str) -> float | None:
+    """Estimate how far roundoff of the Gram matrix rotates the kept subspace.
+
+    ``eps * lambda_0 / min(lambda_{c-1} - lambda_c)`` over the cuts ``c`` inside the spectrum,
+    with ``lambda = values**2``: the Davis-Kahan bound without its constant. Against the accuracy
+    sweep of ``benchmarks/clutter_accuracy.py`` the measured subspace error is 0.2 to 5 times it.
+
+    Parameters
+    ----------
+    values : numpy.ndarray
+        Descending singular values.
+    start, stop : int
+        Kept interval of modes.
+    precision : str
+        Precision of the Gram matrix, complex64 or complex128.
+
+    Returns
+    -------
+    float or None
+        The estimate: None without a cut inside the spectrum, infinite when a cut splits equal
+        nonzero eigenvalues.
+    """
+    eigenvalues = np.asarray(values, np.float64) ** 2
+    gaps = [eigenvalues[cut - 1] - eigenvalues[cut] for cut in (start, stop) if 0 < cut < len(eigenvalues)]
+    if not gaps:
+        return None
+    if eigenvalues[0] == 0:
+        return 0.0
+    gap = min(gaps)
+    return float(np.finfo(np.dtype(precision)).eps * eigenvalues[0] / gap) if gap > 0 else np.inf
+
+
 def _rank_interval(frames: int, rank_start: int, rank_stop: int | None) -> tuple[int, int]:
     stop = frames if rank_stop is None else rank_stop
     if any(isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, np.integer)) for v in (rank_start, stop)):

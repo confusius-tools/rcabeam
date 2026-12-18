@@ -168,14 +168,3 @@ def test_accuracy_compact_output(monkeypatch, capsys):
     text = capsys.readouterr().out
     assert "Worst errors" in text and "EVD single" in text and "SVD double" in text
     assert '"singular_values"' not in text and len(text.splitlines()) < 85
-
-
-def test_cut_error_estimate_uses_the_smallest_gap_inside_the_spectrum():
-    values = np.array([4.0, 2.0, 1.0, 0.5])  # Eigenvalues 16, 4, 1 and 0.25.
-    eps32 = np.finfo(np.float32).eps
-    assert accuracy.cut_error_estimate(values, 1, 4, "complex64") == pytest.approx(eps32 * 16 / 12)
-    assert accuracy.cut_error_estimate(values, 2, 3, "complex128") == pytest.approx(
-        np.finfo(np.float64).eps * 16 / 0.75
-    )
-    assert accuracy.cut_error_estimate(values, 0, 4, "complex64") is None
-    assert accuracy.cut_error_estimate(np.array([2.0, 1.0, 1.0]), 2, 3, "complex64") is None
