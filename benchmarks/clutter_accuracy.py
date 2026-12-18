@@ -72,6 +72,34 @@ def components(rows, frames, seed, ratio, gap=None):
     return result
 
 
+def cut_error_estimate(values, start, stop, gram_precision):
+    """Gram roundoff over the eigenvalue gap at the cuts, from the computed singular values.
+
+    ``eps * lambda_0 / min(lambda_{c-1} - lambda_c)`` over the cuts ``c`` inside the spectrum: the
+    Davis-Kahan bound on the rotation of the kept subspace, without its constant, which the
+    accuracy sweep calibrates.
+
+    Parameters
+    ----------
+    values : numpy.ndarray
+        Descending singular values, as `rcabeam.gpu_clutter.temporal_basis` returns them.
+    start, stop : int
+        Kept interval of modes.
+    gram_precision : str
+        Precision of the Gram matrix, complex64 or complex128.
+
+    Returns
+    -------
+    float or None
+        The estimate; None without a cut inside the spectrum or with a zero gap.
+    """
+    eigenvalues = np.asarray(values, np.float64) ** 2
+    gaps = [eigenvalues[cut - 1] - eigenvalues[cut] for cut in (start, stop) if 0 < cut < len(eigenvalues)]
+    if not gaps or min(gaps) <= 0:
+        return None
+    return float(np.finfo(np.dtype(gram_precision)).eps * eigenvalues[0] / min(gaps))
+
+
 def _filter_on_gpu(variant, gpu, gpu_parts, start, stop, diagnostics):
     """Filter the mixture and, with the same basis, each component."""
     import cupy as cp
@@ -81,9 +109,10 @@ def _filter_on_gpu(variant, gpu, gpu_parts, start, stop, diagnostics):
     if variant.startswith("svd"):
         filtered, _, basis = svd_reference(gpu, rank_start=start, rank_stop=stop, precision=precision(variant))
     else:
-        _, basis = temporal_basis(
+        values, basis = temporal_basis(
             gpu, precision=eigen_precision(variant), gram_precision=gram_precision(variant), diagnostics=diagnostics
         )
+        diagnostics["cut_error_estimate"] = cut_error_estimate(cp.asnumpy(values), start, stop, gram_precision(variant))
         basis = basis.astype(precision(variant), copy=False)
         filtered = apply_temporal_filter(gpu, basis, rank_start=start, rank_stop=stop)
     probes = {

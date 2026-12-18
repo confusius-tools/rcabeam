@@ -117,7 +117,7 @@ def test_memory_skip_without_fallback(monkeypatch):
 # The fake power of "inaccurate" contradicts the fake basis, which complex128 eigenvectors are checked against.
 @pytest.mark.parametrize(
     "outcome,variant64",
-    [(o, v) for o in ("inaccurate", "numerical") for v in ("svd-single", "evd-single", "evd-mixed")]
+    [(o, v) for o in ("inaccurate", "numerical") for v in ("svd-single", "evd-single", "evd-mixed")],
 )
 def test_complex64_precision_loss_is_reported_without_fallback(monkeypatch, outcome, variant64):
     calls = []
