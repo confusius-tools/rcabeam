@@ -54,8 +54,9 @@ recompiling after an edit is fast.
 
 ## Without a GPU
 
-The NumPy references (per-angle compounding, DMAS-CCF-ACF, clutter filters, velocity and
-BTI) run without CUDA. From a clone, skip building the project and put `src` on the path:
+The NumPy references for per-angle compounding, DMAS-CCF-ACF, clutter filtering and
+velocity estimation run without CUDA. From a clone, skip building the project and put
+`src` on the path to run the tests.
 
 ```bash
 uv sync --locked --no-install-project --group dev

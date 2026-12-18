@@ -12,7 +12,6 @@ import pytest
         "benchmarks.clutter",
         "validation.interpolation",
         "validation.spinning_ball.__main__",
-        "validation.bti_compare",
         "examples.visualize",
         "benchmarks.storage_estimate",
     ],

@@ -23,7 +23,6 @@ nav = [
         { "DMAS-CCF-ACF" = "api/dmas.md" },
         { "Clutter Filtering" = "api/clutter.md" },
         { "Velocity" = "api/velocity.md" },
-        { "Backscatter Tensor Imaging" = "api/bti.md" },
         { "GPU Workspace" = "api/gpu.md" },
         { "int16 IQ" = "api/iq.md" },
     ]},

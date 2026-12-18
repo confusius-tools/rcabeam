@@ -468,13 +468,8 @@ def _delay_numpy(
     channels_out,
     aperture_depth=None,
     interpolation="linear",
-    channel_transform=None,
 ):
-    """Delay one frame or a trailing frame batch with shared sample geometry.
-
-    ``channel_transform``, if given, maps each angle's delayed channels before they are added to the
-    channel sums (BTI uses the signed square root); the per-angle sums stay untransformed.
-    """
+    """Delay one frame or a trailing frame batch with shared sample geometry."""
     _check_interpolation(interpolation)
     if config not in ("RC", "CR"):
         raise ValueError("config must be 'RC' or 'CR'")
@@ -518,7 +513,7 @@ def _delay_numpy(
             delayed *= (np.exp(2j * np.pi * geom.f_demod * tau) * (active & valid))[..., None]
             per_angle[block, m] = delayed.sum(axis=1)
             if per_channel is not None:
-                per_channel[block] += delayed if channel_transform is None else channel_transform(delayed)
+                per_channel[block] += delayed
     return (
         per_channel.reshape((*shape, nc, *frame_shape)) if per_channel is not None else None,
         per_angle.reshape((*shape, na, *frame_shape)),
