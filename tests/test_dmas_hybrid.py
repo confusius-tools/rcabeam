@@ -104,8 +104,8 @@ def test_affine_iq_on_depth_knots(random_iq, delay_reference, dmas_reference):
         coefficients = random_iq(rng, (2, 4, 3, 35), complex)
         raw.append(np.complex64(coefficients[0] + np.arange(260)[:, None, None, None] * coefficients[1] / 200))
     expected = dmas_reference(*delay_reference(*raw, angles, 2e-6, grid, geom))
-    # A non-default step and slab size exercise the table construction directly.
-    reconstruct = _prepare(raw[0].shape, grid, geom, angles, 2e-6, 0.75, 3, _cuda_module())
+    # A non-default step, slab size and plane count exercise the table construction directly.
+    reconstruct = _prepare(raw[0].shape, grid, geom, angles, 2e-6, 0.75, 3, 2, _cuda_module())
     device = [cp.asarray(v) for v in raw]
     results = [cp.asnumpy(reconstruct(device))]
     # Frame chunks of 32 (plus a three-frame tail), 16 and 128 must all agree.
@@ -118,6 +118,40 @@ def test_affine_iq_on_depth_knots(random_iq, delay_reference, dmas_reference):
     np.testing.assert_allclose(
         cp.asnumpy(reconstruct([2 * v for v in device])), 2 * expected, rtol=3e-4, atol=4e-6 * expected.max()
     )
+
+
+@pytest.mark.cuda_extension
+def test_reference_planes_near_the_corner(random_iq):
+    """Three reference planes keep a corner target close to conventional DMAS.
+
+    The reference-plane mapping errs in proportion to the distance to the nearest plane, so
+    one central plane fails at the corner of a +-4 mm grid.
+    """
+    cp = pytest.importorskip("cupy")
+    from rcabeam.dmas.hybrid import HybridDmasWorkspace, _cuda_module, _prepare
+
+    rng = np.random.default_rng(5)
+    el = (np.arange(80) - 39.5) * 0.11e-3
+    geom = RCAGeometry(el, el, fs=15e6, f_demod=15e6, fnumber=1)
+    angles = np.deg2rad(np.linspace(-8, 8, 6))
+    lateral = np.linspace(-4e-3, 4e-3, 17)
+    grid = (lateral, 6e-3 + np.arange(-6, 7) * geom.c / geom.f_demod / 2, lateral)
+    raw = []
+    for config in ("RC", "CR"):
+        data = simulate_point(geom, angles, (3.5e-3, 6e-3, 3.5e-3), 276, T_START, config)[..., None] * np.exp(
+            0.3j * np.arange(11)
+        )
+        raw.append((data + 0.05 * random_iq(rng, data.shape, complex)).astype(np.complex64))
+    conventional = ensemble_pd_from_channels(*raw, angles, T_START, grid, geom, method="dmas")
+    device = [cp.asarray(v) for v in raw]
+
+    def error(result):
+        return np.linalg.norm(cp.asnumpy(result) - conventional) / np.linalg.norm(conventional)
+
+    three = error(HybridDmasWorkspace(raw[0].shape, angles, T_START, grid, geom).reconstruct(*device))
+    one = error(_prepare(raw[0].shape, grid, geom, angles, T_START, 0.5, None, 1, _cuda_module())(device))
+    assert three < 0.03
+    assert three < one / 2
 
 
 def test_slab_size_bounds_the_thickness_not_the_sample_count():

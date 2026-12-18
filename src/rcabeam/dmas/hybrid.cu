@@ -139,8 +139,9 @@ __device__ void store_power(float *out, int voxel, float p, int nt) {
     atomicAdd(out + voxel, p / nt);
 }
 
-// Angle table A(s): sums over the active aperture, sampled along the steering
-// offset.
+// Angle table A(s) of one reference plane: sums over the active aperture,
+// sampled along the steering offset. Each plane fills its own block of lateral
+// rows, so plane p of lateral v is row p * nv + v.
 extern "C" __global__ void angle_plane(const float2 *raw, const float4 *rx,
                                        const float *tx, float2 *out, int nk,
                                        int nc, int na, int ns, int nt) {
@@ -163,7 +164,8 @@ extern "C" __global__ void angle_plane(const float2 *raw, const float4 *rx,
 // DMAS-CCF-ACF power per voxel and frame from the channel tables (c0, c1) and
 // the angle tables (a0, a1, with spline second derivatives), averaged over
 // frames into out (nx, nz, ny). cubic picks Catmull-Rom over linear lookup in
-// the channel tables.
+// the channel tables. The fourth component of the steering tables (tx0, tx1)
+// holds the reference plane nearest to the voxel.
 extern "C" __global__ void
 finish_hybrid(const float2 *c0, const float2 *c1, const float2 *a0,
               const float2 *a1, const float2 *second0, const float2 *second1,
@@ -193,8 +195,8 @@ finish_hybrid(const float2 *c0, const float2 *c1, const float2 *a0,
       }
       for (int a = 0; a < na; ++a) {
         float4 b = tx[a];
-        float2 val = lookup(conf ? a1 : a0, conf ? second1 : second0, v, a, t,
-                            na, nk, nt, b.x);
+        float2 val = lookup(conf ? a1 : a0, conf ? second1 : second0,
+                            v + (int)b.w * nv, a, t, na, nk, nt, b.x);
         angle_stat(s, conf, rotate(val, b));
       }
     }
