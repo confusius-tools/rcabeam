@@ -136,7 +136,7 @@ def test_zhang_cuda_parity(random_iq, na, interpolation):
     args = (rc, cr, np.linspace(-0.15, 0.15, na), np.linspace(0, 2e-6, na), grid, geom)
     expected = ensemble_pd_from_channels(*args, method="dmas_zhang", interpolation=interpolation, use_cuda=False)
     actual = ensemble_pd_from_channels(*args, method="dmas_zhang", interpolation=interpolation)
-    np.testing.assert_allclose(actual, expected, rtol=1e-3, atol=1e-5 * expected.max())
+    np.testing.assert_allclose(actual, expected, rtol=1e-3, atol=float(1e-5 * expected.max()))
 
 
 def test_numpy_dmas_rejects_bad_options(unit_geometry):
