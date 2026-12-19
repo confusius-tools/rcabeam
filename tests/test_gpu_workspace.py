@@ -46,7 +46,7 @@ def test_workspace_keeps_iq_and_reuses_buffers(storage: str, frames: int, random
     np.testing.assert_allclose(cp.asnumpy(actual), expected * 2, rtol=1e-4, atol=1e-4)
 
 
-@pytest.mark.parametrize("method", ["opw", "xdoppler", "rc_fmas", "dmas", "st_sw"])
+@pytest.mark.parametrize("method", ["opw", "xdoppler", "rc_fmas", "dmas", "dmas_zhang", "st_sw"])
 @pytest.mark.parametrize("frames", [3, 8])
 def test_ensemble_workspace_matches_one_shot_calls(method: str, frames: int, random_iq, opw_scene) -> None:
     """Every method reproduces `ensemble_pd_from_channels` and reuses its buffers between ensembles."""

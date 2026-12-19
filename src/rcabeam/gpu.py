@@ -25,7 +25,7 @@ from rcabeam.sim import (
 _GEOMETRY_TILE = 16384
 _SMALL_TILE = 4096
 
-PowerMethod = Literal["opw", "xdoppler", "rc_fmas", "dmas", "st_sw"]
+PowerMethod = Literal["opw", "xdoppler", "rc_fmas", "dmas", "dmas_zhang", "st_sw"]
 
 
 class EnsembleWorkspace:
@@ -50,7 +50,7 @@ class EnsembleWorkspace:
     geom
         RCA geometry.
     method
-        Beamformer: `opw`, `xdoppler`, `rc_fmas`, `dmas` (DMAS-CCF-ACF) or `st_sw`.
+        Beamformer: `opw`, `xdoppler`, `rc_fmas`, `dmas` (original mean response), `dmas_zhang` (mean squared response) or `st_sw`.
     k
         Interleaved angle subsets for St-SW, 2 to 4.
     iq_storage
@@ -92,7 +92,7 @@ class EnsembleWorkspace:
         interpolation: Interpolation = "linear",
     ) -> None:
         """Validate and snapshot metadata, then allocate reusable device buffers."""
-        if method not in ("opw", "xdoppler", "rc_fmas", "dmas", "st_sw"):
+        if method not in ("opw", "xdoppler", "rc_fmas", "dmas", "dmas_zhang", "st_sw"):
             raise ValueError(f"Unknown method: {method}")
         stsw = method == "st_sw"
         if stsw and (k < 2 or k > 4 or len(angles) < k):
@@ -131,7 +131,7 @@ class EnsembleWorkspace:
         size = ns * nc * na * nt * (4 if self._half else 8)
         self._rc, self._cr = cp.empty(size, cp.uint8), cp.empty(size, cp.uint8)
         self._range_error = cp.empty(1, cp.int32)
-        tile = min(nv, _SMALL_TILE if method in ("dmas", "st_sw") else _GEOMETRY_TILE)
+        tile = min(nv, _SMALL_TILE if method in ("dmas", "dmas_zhang", "st_sw") else _GEOMETRY_TILE)
         self._geometry = cp.empty(2 * tile * (nc + na) * 16, cp.uint8)
         self._pd = cp.empty((nv, 2), cp.float32)
         self._signal = cp.empty((nv, nt), cp.complex64) if keep_iq else None

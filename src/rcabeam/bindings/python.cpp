@@ -267,7 +267,7 @@ double ensemble_from_channels(
 ) {
     size_t ns=rc.shape(0), nc=rc.shape(1), na=rc.shape(2), nt=rc.shape(3), nv=scan.shape(0);
     require_same_shape(rc, cr, "RC/CR ensemble shapes must match");
-    if (ns<2 || !nc || !na || !nt || !nv || method<0 || method>6) throw std::invalid_argument("invalid ensemble dimensions or method");
+    if (ns<2 || !nc || !na || !nt || !nv || method<0 || method>7) throw std::invalid_argument("invalid ensemble dimensions or method");
     require_interpolation(interpolation);
     if (xe.shape(0)!=nc || ye.shape(0)!=nc || angles.shape(0)!=na || starts.shape(0)!=na) throw std::invalid_argument("geometry must match channel data");
     bool apertures = method == 5 || method == 6;
@@ -303,7 +303,7 @@ double ensemble_from_channels(
     owned_rc.release(); owned_cr.release();
     // Cooperative-kernel methods (OPW, XDoppler, RC-FMAS, apertures) get longer
     // launches to reduce wave tails; keep St-SW scratch bounded and DMAS as tuned.
-    size_t limit=(method==3 || method==4) ? 4096:16384;
+    size_t limit=(method==3 || method==4 || method==7) ? 4096:16384;
     size_t tile=nv<limit ? nv:limit;
     DeviceBuffer<complex64> workspace(method==4 ? tile*k*k*nt*sizeof(complex64):0);
     DeviceBuffer<float4> geometry_workspace(2*tile*(nc+na)*sizeof(float4));
@@ -390,9 +390,9 @@ void ensemble_from_packed(
     float c, float fs, float fd, float fn, int method, int k, bool half_storage, int interpolation
 ) {
     require_interpolation(interpolation);
-    if (method<0 || method>4 || (half_storage && method!=0))
+    if (method<0 || (method>4 && method!=7) || (half_storage && method!=0))
         throw std::invalid_argument("invalid packed method or storage");
-    size_t nv=scan.shape(0), limit=(method==3 || method==4) ? 4096:16384, tile=nv<limit ? nv:limit;
+    size_t nv=scan.shape(0), limit=(method==3 || method==4 || method==7) ? 4096:16384, tile=nv<limit ? nv:limit;
     if (ns<2 || !nc || !na || !nt || !nv || overflows(ns,nc,na,nt,sizeof(complex64)))
         throw std::invalid_argument("invalid packed dimensions");
     if (method==4 && (k<2 || k>4 || na<static_cast<size_t>(k)))
