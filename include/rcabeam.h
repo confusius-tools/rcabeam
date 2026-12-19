@@ -112,11 +112,13 @@ rcabeam_status rcabeam_pack_ensemble_int16_device(const void* source, void* targ
 /* Beamform packed complex64 RC and CR channels (channels, angles, samples, frames).
  *
  * method: 0 OPW, 1 XDoppler, 2 RC-FMAS, 3 DMAS-CCF-ACF, 4 St-SW, 5 separate apertures,
- *   6 separate apertures after RC-FMAS's per-angle signed square root.
+ *   6 separate apertures after RC-FMAS's per-angle signed square root,
+ *   7 DMAS-CCF-ACF with Zhang et al.'s full-channel IQ coherence factor.
  * pd: n_voxels * 2 floats used as scratch; the power is in the even entries.
+ *   Method 3 averages the real response. Method 7 averages its squared frame responses.
  *   Methods 5 and 6 leave it at zero.
  * signal: optional complex64 output.
- *   Methods 0-2: (n_voxels, n_frames). Method 3: same shape, holding the real DMAS response.
+ *   Methods 0-2: (n_voxels, n_frames). Methods 3 and 7: same shape, real DMAS response before reduction.
  *   Method 4: must be null.
  *   Methods 5 and 6: required, (n_voxels, 2, n_frames), the RC row then the CR row per voxel.
  * weights, workspace: St-SW only. weights is (n_voxels,); workspace is complex64

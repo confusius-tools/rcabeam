@@ -28,7 +28,7 @@ imported from their submodule.
 
     ---
 
-    The NumPy reference and the approximate GPU hybrid.
+    The original and Zhang et al. variants in NumPy and CUDA, and the GPU hybrid.
 
 - **[:lucide-filter: Clutter Filtering](clutter.md)**
 

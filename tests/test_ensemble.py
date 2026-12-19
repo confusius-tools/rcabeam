@@ -79,7 +79,7 @@ def test_stsw(scene, k):
 
 
 @pytest.mark.cuda_extension
-@pytest.mark.parametrize("method", ["opw", "xdoppler", "rc_fmas", "dmas", "st_sw"])
+@pytest.mark.parametrize("method", ["opw", "xdoppler", "rc_fmas", "dmas", "dmas_zhang", "st_sw"])
 def test_zero_input_gives_zero_power(scene, method):
     (rc, _, *rest), _ = scene
     zeros = np.zeros_like(rc)
