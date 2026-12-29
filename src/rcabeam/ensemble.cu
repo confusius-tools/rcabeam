@@ -162,7 +162,7 @@ __global__ void pack_half(const float2 *source, __half2 *target, int *range_erro
   target[i] = __floats2half2_rn(value.x, value.y);
 }
 
-template <int INTERP = INTERPOLATION_LINEAR>
+template <int INTERP, bool ZHANG>
 __global__ void dmas_batched(const float2 *rc, const float2 *cr,
                              const float4 *rx, const float4 *tx,
                              const float *starts, float *pd, float2 *signal,
@@ -177,6 +177,8 @@ __global__ void dmas_batched(const float2 *rc, const float2 *cr,
   float er = 0, eq = 0;
   float2 sqrt_sum = make_float2(0, 0);
   float abs_sum = 0, active = 0;
+  float2 coherent = make_float2(0, 0);
+  float energy = 0;
   bool single_pass = na <= 16;
   {
     // Register tiles cover the target 16-angle acquisition; larger angle sets
@@ -207,7 +209,13 @@ __global__ void dmas_batched(const float2 *rc, const float2 *cr,
       }
       sqrt_sum = add(sqrt_sum, add(root(sr), root(sq)));
       abs_sum += hypotf(sr.x, sr.y) + hypotf(sq.x, sq.y);
-      active += rx[(voxel * 2) * nc + ch].w + rx[(voxel * 2 + 1) * nc + ch].w;
+      if constexpr (ZHANG) {
+        // Eq. (4) uses the angle sums before signed square root.
+        coherent = add(coherent, add(sr, sq));
+        energy += norm2(sr) + norm2(sq);
+      } else {
+        active += rx[(voxel * 2) * nc + ch].w + rx[(voxel * 2 + 1) * nc + ch].w;
+      }
     }
     if (single_pass) {
 #pragma unroll
@@ -234,24 +242,36 @@ __global__ void dmas_batched(const float2 *rc, const float2 *cr,
     eq += norm2(aq);
   }
   float dm = norm2(sqrt_sum) - abs_sum;
-  float wc = (active > 0 && abs_sum > 0) ? fmaxf(dm, 0) / active / abs_sum : 0;
+  float wc;
+  if constexpr (ZHANG) {
+    // All 2N physical channels count, including those outside the aperture.
+    wc = energy > 0 ? norm2(coherent) / energy / (2.f * nc) : 0;
+  } else {
+    wc = (active > 0 && abs_sum > 0) ? fmaxf(dm, 0) / active / abs_sum : 0;
+  }
   float inv = 1.0f / na;
   float nr = norm2(r) * inv * inv, nq = norm2(q) * inv * inv;
   float v = fmaxf(er * inv - nr, 0) + fmaxf(eq * inv - nq, 0);
   float num = sqrtf(nr) * sqrtf(nq), den = nr + nq + v / 2 - num;
-  float power = den > 0 ? dm * wc * (num / den) : 0;
-  if (!isfinite(power))
-    power = 0;
+  float response = den > 0 ? dm * wc * (num / den) : 0;
+  if (!isfinite(response))
+    response = 0;
   if (frame < nt && signal)
-    signal[voxel * nt + frame] = make_float2(power, 0);
-  // One atomic per warp instead of one per frame; padded lanes contribute zero.
-  float pr = frame < nt ? power : 0;
+    signal[voxel * nt + frame] = make_float2(response, 0);
+  // Preserve the signed Eq. (12) up to this point. In Zhang et al. §2.3
+  // each frame contributes its power, including negative responses.
+  float pr = frame < nt ? response : 0;
+  if constexpr (ZHANG) {
+    pr *= pr / nt;
+    if (!isfinite(pr))
+      pr = 0;
+  }
   constexpr unsigned mask = 0xffffffff;
   for (int offset = FRAME_LANES / 2; offset > 0; offset >>= 1) {
     pr += __shfl_down_sync(mask, pr, offset, FRAME_LANES);
   }
   if ((threadIdx.x % FRAME_LANES) == 0)
-    atomicAdd(pd + 2 * voxel, pr / nt);
+    atomicAdd(pd + 2 * voxel, ZHANG ? pr : pr / nt);
 }
 
 // Method 6 compresses each angle's channel sum like RC-FMAS but, like method 5,
@@ -692,6 +712,12 @@ __global__ void finish(float *pd, float *weights, const float2 *ccf, size_t nv,
   size_t voxel = blockIdx.x * blockDim.x + threadIdx.x;
   if (voxel >= nv)
     return;
+  if (method == 7) {
+    // Even finite frame contributions can overflow the final FP32 sum.
+    if (!isfinite(pd[2 * voxel]))
+      pd[2 * voxel] = 0;
+    return;
+  }
   float2 total = make_float2(pd[2 * voxel], pd[2 * voxel + 1]);
   pd[2 * voxel] =
       (method == 1 || method == 4) ? hypotf(total.x, total.y) : total.x;
@@ -823,8 +849,8 @@ static rcabeam_status ensemble_impl(
     float fd, float fn, int method, int k) {
   if (!rc || !cr || !scan || !xe || !ye || !angles || !starts || !pd ||
       ns < 2 || !nc || !na || !nt || !nv || c <= 0 || fs <= 0 || method < 0 ||
-      method > 6 || (returns_apertures(method) && !signal) || !isfinite(c) || !isfinite(fs) || !isfinite(fd) ||
-      !isfinite(fn))
+      method > 7 || (returns_apertures(method) && !signal) || !isfinite(c) ||
+      !isfinite(fs) || !isfinite(fd) || !isfinite(fn))
     return RCABEAM_ERROR_ARGUMENT;
   if (HALF && method != 0)
     return RCABEAM_ERROR_ARGUMENT;
@@ -878,7 +904,12 @@ static rcabeam_status ensemble_impl(
     COOPERATIVE_OR_TILED(2, false);
     break;
   case 3:
-    dmas_batched<INTERP><<<grid, 128>>>(
+    dmas_batched<INTERP, false><<<grid, 128>>>(
+        static_cast<const float2 *>(rc), static_cast<const float2 *>(cr), rx,
+        tx, starts, pd, static_cast<float2 *>(signal), ns, nc, na, nt, nv, fs);
+    break;
+  case 7:
+    dmas_batched<INTERP, true><<<grid, 128>>>(
         static_cast<const float2 *>(rc), static_cast<const float2 *>(cr), rx,
         tx, starts, pd, static_cast<float2 *>(signal), ns, nc, na, nt, nv, fs);
     break;
@@ -913,7 +944,7 @@ static rcabeam_status ensemble_impl(
       finish_stsw<4><<<grid.x, 128>>>(pd, weights, ccf, nv, nt);
     if (cudaGetLastError() != cudaSuccess)
       return RCABEAM_ERROR_CUDA;
-  } else if (method == 1 || method == 4) {
+  } else if (method == 1 || method == 4 || method == 7) {
     finish<<<(nv + 127) / 128, 128>>>(
         pd, weights, static_cast<const float2 *>(workspace), nv, nt, method, k);
     if (cudaGetLastError() != cudaSuccess)

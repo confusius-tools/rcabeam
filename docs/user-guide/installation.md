@@ -63,6 +63,7 @@ uv sync --locked --no-install-project --group dev
 PYTHONPATH=src uv run --no-sync pytest
 ```
 
-Tests that need the extension are skipped. `ensemble_pd_from_channels`,
-`beamform_ensemble` and `beamform_apertures` need the extension; `delay_rca_channels` and
-`delay_rca_channel_data` fall back to NumPy.
+Tests that need the extension are skipped. For `ensemble_pd_from_channels`, use
+`use_cuda=False` with `method="dmas"` or `method="dmas_zhang"` to run a NumPy
+reference. Other ensemble methods, `beamform_ensemble` and `beamform_apertures`
+require the extension. The delay functions fall back to NumPy.

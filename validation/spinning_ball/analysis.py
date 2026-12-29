@@ -29,6 +29,7 @@ METHODS = {
     "rc_fmas": "RC-FMAS",
     "st_sw": "St-SW",
     "dmas": "DMAS-CCF-ACF",
+    "dmas_zhang": "DMAS-CCF-ACF (Zhang)",
     "dmas_hybrid": "DMAS hybrid",
 }
 REFERENCE_MODE = "ideal-15"
@@ -176,8 +177,8 @@ def acquire(rc, cr, t_start, mode, clutter_rank=0):
 def power_maps(rc, cr, t_start, sequence: Sequence, mode, grid, *, methods=tuple(METHODS), fnumber=1.0, clutter_rank=0):
     """Frame-reduced map of every method for one acquisition mode, plus the OPW IQ for velocity estimation.
 
-    XDoppler and St-SW return power, RC-FMAS the magnitude of its frame-mean cross-product, and DMAS a signed
-    response, so the scales differ between methods; compare them through the normalized scores below.
+    Original and hybrid DMAS average the real response. Zhang DMAS averages its square.
+    Compare the methods through the normalized scores below.
     """
     iq_rc, iq_cr, rate = acquire(rc, cr, t_start, mode, clutter_rank)
     geom, start, angles = _geometry(rate, fnumber), sequence.arrival_start(t_start), sequence.angles
@@ -226,8 +227,8 @@ def score_velocity(iq, ball: Ball, sequence: Sequence, grid):
 def homogeneity_degree(rc, cr, t_start, sequence: Sequence, ball: Ball, grid, methods):
     """How each method's map scales with the echo amplitude: the degree d in ``map(k * RF) = k**d * map(RF)``.
 
-    OPW and XDoppler are quadratic in amplitude, the signed-square-root methods are linear, so dB contrasts and
-    "within 6 dB" thresholds are only comparable once each map is brought to an amplitude scale (``map ** (1 / d)``).
+    Original and hybrid DMAS are linear in amplitude, while Zhang DMAS is quadratic.
+    Compare dB contrasts and thresholds on an amplitude scale (``map ** (1 / d)``).
     Measured on noise-free RF, doubling it.
     """
     core = _regions(ball, grid)[-1]

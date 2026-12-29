@@ -1,7 +1,7 @@
 """Experimental RCA beamforming package."""
 
 from rcabeam.clutter import fast_time_window, svd_clutter_filter, temporal_basis
-from rcabeam.dmas import dmas_bruteforce, dmas_ccf_acf_core, dmas_ccf_acf_frame
+from rcabeam.dmas import dmas_bruteforce, dmas_ccf_acf_core, dmas_ccf_acf_frame, dmas_zhang_core
 from rcabeam.ensemble import beamform_apertures, beamform_ensemble, ensemble_pd_from_channels
 from rcabeam.fmas import rc_fmas, rc_fmas_pd, signed_sqrt
 from rcabeam.opw import opw, opw_numpy
@@ -21,6 +21,7 @@ __all__ = [
     "dmas_bruteforce",
     "dmas_ccf_acf_core",
     "dmas_ccf_acf_frame",
+    "dmas_zhang_core",
     "ensemble_pd_from_channels",
     "fast_time_window",
     "kasai_velocity",

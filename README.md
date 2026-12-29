@@ -13,8 +13,9 @@
 rcabeam reconstructs 3-D ultrasound volumes from row-column arrays (RCA): CUDA kernels
 with Python bindings, and NumPy references for each of them.
 
-- **Beamformers**: OPW, XDoppler, RC-FMAS, St-SW, DMAS-CCF-ACF and a faster approximate
-  DMAS-CCF-ACF, from the RC and CR channel data.
+- **Beamformers**: OPW, XDoppler, RC-FMAS, St-SW and [DMAS-CCF-ACF](docs/api/dmas.md).
+  DMAS options include the original `dmas`, its faster approximation `dmas_hybrid`
+  and `dmas_zhang` for the mean squared response of [Zhang et al.](https://doi.org/10.1016/j.ultras.2026.108304).
 - **Clutter filtering**: temporal SVD filters on the CPU and the GPU, for beamformed IQ
   or channel data.
 - **Velocity**: axial velocity with the Kasai and XDoppler estimators.

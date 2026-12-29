@@ -2,25 +2,37 @@
 
 from __future__ import annotations
 
+from operator import index
 from time import perf_counter
 from typing import Literal, TypedDict
 
 import numpy as np
 from numpy.typing import NDArray
 
+from rcabeam.dmas.core import dmas_ccf_acf_core, dmas_zhang_core
 from rcabeam.sim import (
     Interpolation,
     RCAGeometry,
     _check_acquisition,
     _check_interpolation,
+    _delay_numpy,
     _f32,
     _fnumber_arg,
     _scan_coords,
 )
 
-Method = Literal["opw", "xdoppler", "rc_fmas", "dmas", "dmas_hybrid", "st_sw"]
+Method = Literal["opw", "xdoppler", "rc_fmas", "dmas", "dmas_zhang", "dmas_hybrid", "st_sw"]
 IQStorage = Literal["float32", "float16"]
-_METHODS = {"opw": 0, "xdoppler": 1, "rc_fmas": 2, "dmas": 3, "st_sw": 4, "apertures": 5, "apertures_fmas": 6}
+_METHODS = {
+    "opw": 0,
+    "xdoppler": 1,
+    "rc_fmas": 2,
+    "dmas": 3,
+    "st_sw": 4,
+    "apertures": 5,
+    "apertures_fmas": 6,
+    "dmas_zhang": 7,
+}
 
 
 class EnsembleTiming(TypedDict):
@@ -131,6 +143,55 @@ def _run(
     return power.reshape(shape), signal
 
 
+def _dmas_numpy(
+    rc: NDArray[np.complex64],
+    cr: NDArray[np.complex64],
+    angles: NDArray[np.floating],
+    t_start: float | NDArray[np.floating],
+    grid: tuple[NDArray[np.floating], NDArray[np.floating], NDArray[np.floating]],
+    geom: RCAGeometry,
+    method: Literal["dmas", "dmas_zhang"],
+    frame_chunk: int,
+    interpolation: Interpolation,
+) -> NDArray[np.float32]:
+    """Reference reduction, sharing the NumPy delay engine across frame batches."""
+    if rc.shape != cr.shape:
+        raise ValueError("RC and CR channel shapes must match")
+    _check_acquisition(rc.shape, angles, t_start, grid, geom)
+    if index(frame_chunk) < 1:
+        raise ValueError("frame_chunk must be positive")
+    _, nc, na, nt = rc.shape
+    x, z, y = grid
+    power = np.zeros((len(x), len(z), len(y)), dtype=np.float64)
+    # Bound temporary channel and angle arrays, down to one x plane and frame.
+    plane_frames = max(1, (1 << 20) // ((nc + na) * len(z) * len(y)))
+    batch = min(nt, frame_chunk, plane_frames)
+    planes = plane_frames // batch
+    for i in range(0, len(x), planes):
+        slab = slice(i, i + planes)
+        tile = (x[slab], z, y)
+        for t in range(0, nt, batch):
+            frames = slice(t, t + batch)
+            sr, ar, nr = _delay_numpy(
+                rc[..., frames], angles, t_start, tile, geom, "RC", channels_out=True, interpolation=interpolation
+            )
+            sq, aq, nq = _delay_numpy(
+                cr[..., frames], angles, t_start, tile, geom, "CR", channels_out=True, interpolation=interpolation
+            )
+            # Delay results have frames last. The cores reduce channels/angles last.
+            sums = [v.swapaxes(-1, -2) for v in (sr, sq, ar, aq)]
+            if method == "dmas_zhang":
+                dm, wc, wa = dmas_zhang_core(*sums)
+                values = (dm * wc * wa) ** 2
+            else:
+                dm, wc, wa = dmas_ccf_acf_core(*sums, ccf_norm=(nr + nq)[..., None])
+                values = dm * wc * wa
+            power[slab] += values.sum(axis=-1, dtype=np.float64)
+    with np.errstate(over="ignore"):
+        result = (power / nt).astype(np.float32)
+    return np.where(np.isfinite(result), result, 0)
+
+
 def ensemble_pd_from_channels(
     rc: NDArray[np.complex64],
     cr: NDArray[np.complex64],
@@ -145,6 +206,7 @@ def ensemble_pd_from_channels(
     timings: EnsembleTiming | None = None,
     iq_storage: IQStorage = "float32",
     interpolation: Interpolation = "linear",
+    use_cuda: bool = True,
 ) -> NDArray[np.float32]:
     """Beamform a channel ensemble and reduce it over frames to a power volume.
 
@@ -163,12 +225,12 @@ def ensemble_pd_from_channels(
     geom
         Geometry and demodulation parameters.
     method
-        Beamformer: `opw`, `xdoppler`, `rc_fmas`, `dmas` (DMAS-CCF-ACF) or `st_sw`.
+        Beamformer: `opw`, `xdoppler`, `rc_fmas`, `dmas`, `dmas_zhang` or `st_sw`.
         `dmas_hybrid` is a faster approximation of `dmas` (see `rcabeam.dmas.hybrid`).
     k
         Interleaved angle subsets for St-SW, 2 to 4.
     frame_chunk
-        Frames per batch for `dmas_hybrid`, bounding its device scratch memory.
+        Maximum frames per batch for NumPy DMAS and GPU `dmas_hybrid`.
     timings
         If given, receives `raw_upload_seconds`, the wall time of copying the
         channels to the GPU.
@@ -179,14 +241,18 @@ def ensemble_pd_from_channels(
     interpolation
         Fast-time interpolation: `nearest`, `linear` or `cubic` (Catmull-Rom).
         `dmas_hybrid` only supports `linear`.
+    use_cuda
+        Set to False for the NumPy reference of `dmas` or `dmas_zhang`.
+        All other methods require CUDA.
 
     Returns
     -------
     np.ndarray
         Real `(nx, nz, ny)` volume. OPW/RC-FMAS use mean squared magnitude;
         XDoppler uses magnitude of the mean complex cross-product; St-SW
-        weights XDoppler with ensemble correlations. DMAS uses the mean
-        real DMAS-CCF-ACF response, not squared IQ power.
+        weights XDoppler with ensemble correlations. `dmas` and `dmas_hybrid`
+        average the original real response. `dmas_zhang` uses the full-channel
+        IQ coherence factor (Eq. 4) and averages squared signed responses (§2.3).
 
     Raises
     ------
@@ -197,8 +263,16 @@ def ensemble_pd_from_channels(
     -----
     No clutter filter is applied. To filter, get the IQ from `beamform_ensemble`
     (OPW) or both apertures from `beamform_apertures` (XDoppler), filter it, then
-    reduce it.
+    reduce it. For DMAS, filter the channel IQ before reconstruction if needed.
     """
+    if not use_cuda:
+        if method not in ("dmas", "dmas_zhang"):
+            raise ValueError("NumPy ensemble reconstruction supports only dmas and dmas_zhang")
+        if iq_storage != "float32":
+            raise ValueError("DMAS requires float32 IQ storage")
+        if timings is not None:
+            timings["raw_upload_seconds"] = 0.0
+        return _dmas_numpy(rc, cr, angles, t_start, grid, geom, method, frame_chunk, interpolation)
     if method == "dmas_hybrid" and interpolation != "linear":
         raise ValueError("dmas_hybrid only supports linear interpolation")
     if method == "dmas_hybrid":
